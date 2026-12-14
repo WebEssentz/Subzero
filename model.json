@@ -1,0 +1,11 @@
+{
+  "source_ckpt": "scrabble_r2_upd110.pt",
+  "ch": 256,
+  "heads": 8,
+  "n_chance": 32,
+  "move_dim": 128,
+  "max_word": 15,
+  "watch_k": 4,
+  "rstd": 11.911612251539728,
+  "best_mean": 430.184
+}

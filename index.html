@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Scrabble Demon RL — BEST vs LATEST</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="arena-bg"></div>
+
+  <main class="arena" id="arena">
+    <!-- Left Column: Competitors + Balance + Bag Popover Trigger -->
+    <aside class="rail rail-left">
+      <div class="brand-strip">
+        <span class="brand-name">SCRABBLE DEMON</span>
+        <span class="brand-badge">SELF-PLAY ARENA</span>
+      </div>
+
+      <section class="player-card" id="cardP0" data-slot="0">
+        <div class="pc-top">
+          <div class="pc-id">
+            <span class="pc-swatch"></span>
+            <div>
+              <div class="pc-name" id="nameP0">BEST · upd 120</div>
+              <div class="pc-sub" id="subP0">430.2 avg peak</div>
+            </div>
+          </div>
+          <span class="pc-status" id="statusP0">WAITING</span>
+        </div>
+        <div class="pc-score-row">
+          <div class="pc-score" id="scoreP0">0</div>
+          <div class="pc-last" id="lastP0">—</div>
+        </div>
+        <div class="mini-rack" id="miniRackP0" aria-label="Player 1 rack"></div>
+      </section>
+
+      <div class="eval-card">
+        <div class="eval-head">
+          <span>BALANCE</span>
+          <span class="eval-delta" id="evalDelta">EVEN</span>
+        </div>
+        <div class="eval-track">
+          <div class="eval-fill p0" id="evalFillP0" style="width: 50%"></div>
+        </div>
+        <div class="eval-meta">
+          <span id="evalModeLabel">Dream Lookahead</span>
+          <span id="evalLatency">—</span>
+        </div>
+      </div>
+
+      <section class="player-card" id="cardP1" data-slot="1">
+        <div class="pc-top">
+          <div class="pc-id">
+            <span class="pc-swatch"></span>
+            <div>
+              <div class="pc-name" id="nameP1">LATEST · upd 300</div>
+              <div class="pc-sub" id="subP1">2.78M steps · League</div>
+            </div>
+          </div>
+          <span class="pc-status" id="statusP1">WAITING</span>
+        </div>
+        <div class="pc-score-row">
+          <div class="pc-score" id="scoreP1">0</div>
+          <div class="pc-last" id="lastP1">—</div>
+        </div>
+        <div class="mini-rack" id="miniRackP1" aria-label="Player 2 rack"></div>
+      </section>
+
+      <div class="bag-row">
+        <button type="button" class="bag-pill" id="btnBagToggle" aria-expanded="false">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 8h12l1.5 11a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2L6 8Z"/>
+            <path d="M9 8V6a3 3 0 0 1 6 0v2"/>
+          </svg>
+          <span class="bag-count" id="bagCount">86 tiles left</span>
+          <span class="bag-caret">▾</span>
+        </button>
+        <button type="button" class="peek-btn" id="btnPeekHands" aria-pressed="false" title="Reveal waiting player's tiles">Peek</button>
+      </div>
+
+      <section class="bag-drawer" id="bagDrawer" hidden>
+        <div class="bag-grid" id="bagGrid"></div>
+      </section>
+    </aside>
+
+    <!-- Center Stage: Hero 15x15 Board + Turn-Aware Wooden Rack -->
+    <section class="center-stage">
+      <!-- Compact mobile header -->
+      <div class="mobile-hud">
+        <div class="mh-chip" id="mobP0">
+          <span class="pc-swatch"></span>
+          <span class="mh-name" id="mobNameP0">BEST</span>
+          <strong class="mh-score" id="mobScoreP0">0</strong>
+        </div>
+        <div class="mh-mid">
+          <span class="mh-round" id="mobRound">T0</span>
+          <span class="mh-bag" id="mobBag">86 left</span>
+        </div>
+        <div class="mh-chip" id="mobP1">
+          <strong class="mh-score" id="mobScoreP1">0</strong>
+          <span class="mh-name" id="mobNameP1">LATEST</span>
+          <span class="pc-swatch"></span>
+        </div>
+      </div>
+
+      <div class="board-shell">
+        <div class="board-grid" id="boardGrid"></div>
+        <div class="fx-layer" id="fxLayer"></div>
+
+        <div class="end-overlay" id="endOverlay" hidden>
+          <div class="end-card">
+            <div class="end-kicker" id="endReason">MATCH COMPLETE</div>
+            <h2 class="end-title" id="endWinner">BEST WINS</h2>
+            <div class="end-scores" id="endScores">432 — 408</div>
+            <div class="end-actions">
+              <button type="button" class="btn primary" id="btnRematchSwap">Rematch · Swap Sides</button>
+              <button type="button" class="btn ghost" id="btnInspectBoard">Inspect Board</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Active Player's Wooden Rack Tray -->
+      <div class="rack-dock" id="rackDock" data-identity="best">
+        <div class="rack-label-row">
+          <span class="rack-turn-pill" id="rackTurnPill">
+            <span class="pulse-dot"></span>
+            <span id="rackTurnText">BEST · THINKING</span>
+          </span>
+          <span class="rack-move-preview" id="rackPreview">Scanning legal plays…</span>
+        </div>
+        <div class="wood-tray">
+          <div class="tray-slots" id="activeRack"></div>
+          <div class="tray-ledge"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Controls + Search Inspector + Move Feed -->
+    <aside class="rail rail-right">
+      <section class="panel controls-panel">
+        <div class="ctrl-primary">
+          <button type="button" class="btn primary" id="btnPlayPause">Pause</button>
+          <button type="button" class="btn" id="btnStep" disabled>Step</button>
+        </div>
+        <div class="ctrl-speed" role="group" aria-label="Playback speed">
+          <button type="button" class="spd on" data-speed="human">Human</button>
+          <button type="button" class="spd" data-speed="fast">Fast</button>
+          <button type="button" class="spd" data-speed="turbo">Turbo</button>
+        </div>
+        <div class="ctrl-secondary">
+          <button type="button" class="btn ghost" id="btnNewMatch">New</button>
+          <button type="button" class="btn ghost" id="btnSwapSides">Swap</button>
+          <button type="button" class="btn ghost" id="btnSound" aria-pressed="true">Sound</button>
+        </div>
+      </section>
+
+      <section class="panel brain-panel">
+        <div class="panel-head">
+          <span>TOP CONSIDERED</span>
+          <span class="mode-tag" id="brainModeTag">DREAM</span>
+        </div>
+        <div class="cands-list" id="candsList">
+          <div class="cand-empty">Waiting for opening play…</div>
+        </div>
+      </section>
+
+      <section class="panel feed-panel">
+        <div class="panel-head">
+          <span>PLAY-BY-PLAY</span>
+          <span class="round-tag" id="roundTag">Turn 0</span>
+        </div>
+        <div class="feed-list" id="feedList"></div>
+      </section>
+    </aside>
+  </main>
+
+  <div class="fly-layer" id="flyLayer"></div>
+  <script src="app.js"></script>
+</body>
+</html>
