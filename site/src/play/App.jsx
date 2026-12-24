@@ -1,4 +1,6 @@
-import { growOn, rim, round } from './crystals.js';
+import { chill, growOn, rim, round } from '../crystals.js';
+import { moon, sun } from '../moon.js';
+import { isNight, onSky, setNight } from '../sky.js';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BONUS, VAL, chr, ord } from '../brain/rules.js';
 import { BLANK, deal, outThere, play, restore, save } from './table.js';
@@ -15,6 +17,12 @@ const Cell = memo(function Cell({ q, l, blank, flip, mine, fresh, at, across, n,
       : <div className={'tl' + (mine ? ' mine' + (flip ? ' flip' : '') : fresh ? ' fresh ' + fresh : '') + (blank ? ' bl' : '')} data-tid={tid} style={flip ? { '--i': flip - 1 } : fresh ? { '--i': n } : undefined}><Face l={l} blank={blank} /></div>}
   </div>;
 });
+
+const cold = (e) => { if (e && !e.classList.contains('chills')) chill(e, { r: 13, still, box: (q) => [-11, q.offsetHeight / 2 - 21, q.offsetWidth + 24, 42] }); }; // the name freezes over under the pointer
+function Sky() { // the same sun and moon as the footer of the homepage
+  const disc = useRef(null), day = useRef(null), [night, setN] = useState(isNight); useEffect(() => { moon(disc.current, 72); sun(day.current, 72); return onSky(setN); }, []);
+  return <button className="sky" role="switch" aria-checked={night} aria-label="Dark mode" title={night ? 'Light mode' : 'Dark mode'} onClick={() => setNight(!isNight())}><i><canvas ref={day} aria-hidden="true" /></i><canvas ref={disc} aria-hidden="true" /></button>;
+}
 
 function Looks({ looks }) { // the squares Subzero is really weighing, one play after another
   const [i, setI] = useState(0); useEffect(() => { if (still) return; const id = setInterval(() => setI((n) => n + 1), 125); return () => clearInterval(id); }, []); const n = looks.length; if (!n) return null;
@@ -151,9 +159,10 @@ export function App() {
   const toward = (x, y) => { const k = kel.current.getBoundingClientRect(), far = k.width < 200 ? 320 : 620; return [Math.atan2(x - k.left - k.width / 2, far) * 0.44, Math.max(-0.2, Math.min(0.42, Math.atan2(y - k.top - k.height / 2, far) * 0.5))]; };
   useEffect(() => {
     if (still || !awake || !live) return; let gone = false; const off = () => { ice.current?.stop(); ice.current = null; if (!gone) setLive(false); };
-    import('./kelvin3d.js').then(({ createKelvin }) => { if (gone) return; ice.current = createKelvin(iceEl.current, { busy: () => !!drag.current?.on || !!now.current.ask, onLost: off }); ice.current.think(now.current.thinking); }).catch(off);
+    import('./kelvin3d.js').then(({ createKelvin }) => { if (gone) return; ice.current = createKelvin(iceEl.current, { busy: () => !!drag.current?.on || !!now.current.ask, onLost: off }); ice.current.night(isNight()); ice.current.think(now.current.thinking); }).catch(off);
     const f = (e) => { if (e.pointerType === 'mouse' && ice.current && !drag.current) { const [x, y] = toward(e.clientX, e.clientY); ice.current.face(x * 0.5, y * 0.45); } }; addEventListener('pointermove', f, { passive: true }); return () => { gone = true; removeEventListener('pointermove', f); ice.current?.stop(); ice.current = null; };
   }, [awake, live]);
+  useEffect(() => onSky((v) => ice.current?.night(v)), []);
   useEffect(() => { ice.current?.think(thinking); }, [thinking]);
   useEffect(() => { if (!thinking || !looks?.length || !ice.current) return; const b = boardEl.current.getBoundingClientRect(), u = b.width / 15; ice.current.weigh(looks.map((sq) => { const q = sq[sq.length >> 1]; return toward(b.left + (q % 15 + 0.5) * u, b.top + (Math.floor(q / 15) + 0.5) * u); })); }, [thinking, looks]);
   const setOrder = (tiles) => setT((t) => ({ ...t, tiles }));
@@ -239,8 +248,8 @@ export function App() {
   const bothOut = T.last;
 
   return <div className="play">
-    <header><a className="brand" href="/" aria-label="Subzero, home"><svg viewBox="14 10 80 82" aria-hidden="true"><path d="M61.5 29.5C57.5 21.5 48.5 18 40 18.5 29.500 19.200 22.500 25 22.500 33 22.500 51.500 60.500 43.500 60.500 61 60.500 70 52 75.500 41.500 75.500 32 75.500 24.500 71.500 21 63.500" /><ellipse cx="79" cy="77" rx="7.200" ry="9.200" /></svg><span>Subzero</span></a>
-      <div className="top"><button className="snd" aria-pressed={sound} aria-label="Sound" title={sound ? 'Sound on' : 'Sound off'} onClick={() => { snd.setSound(!sound); setSoundOn(!sound); }}><Icon d={sound ? I.on : I.off} /></button><button onClick={() => setAsk({ kind: 'help' })} aria-label="How to play"><span className="lg">How to play</span><span className="sm"><Icon d={I.help} /></span></button><button onClick={() => (T.turns && !g.over ? setAsk({ kind: 'new' }) : again())} aria-label="New game"><span className="lg">New game</span><span className="sm"><Icon d={I.plus} /></span></button></div></header>
+    <header><a className="brand" ref={cold} href="/" aria-label="Subzero, home"><svg viewBox="14 10 80 82" aria-hidden="true"><path d="M61.5 29.5C57.5 21.5 48.5 18 40 18.5 29.500 19.200 22.500 25 22.500 33 22.500 51.500 60.500 43.500 60.500 61 60.500 70 52 75.500 41.500 75.500 32 75.500 24.500 71.500 21 63.500" /><ellipse cx="79" cy="77" rx="7.200" ry="9.200" /></svg><span>Subzero</span></a>
+      <div className="top"><Sky /><button className="snd" aria-pressed={sound} aria-label="Sound" title={sound ? 'Sound on' : 'Sound off'} onClick={() => { snd.setSound(!sound); setSoundOn(!sound); }}><Icon d={sound ? I.on : I.off} /></button><button onClick={() => setAsk({ kind: 'help' })} aria-label="How to play"><span className="lg">How to play</span><span className="sm"><Icon d={I.help} /></span></button><button onClick={() => (T.turns && !g.over ? setAsk({ kind: 'new' }) : again())} aria-label="New game"><span className="lg">New game</span><span className="sm"><Icon d={I.plus} /></span></button></div></header>
     <main className={g.over ? 'ended' : ''}>
       <section className={'side you' + ((g.over ? won >= 0 : yours) ? ' on' : '')} aria-label="You"><span className="who">You</span><Count v={a} /><p className="did" key={'y' + (bothOut[0]?.n ?? 0)}><strong>{bothOut[0]?.title}</strong><span>{bothOut[0]?.note}</span></p></section>
       <section className={'side them' + ((g.over ? won <= 0 : !yours) ? ' on' : '')} aria-label="Subzero"><span className="who">Subzero</span><Count v={b} />

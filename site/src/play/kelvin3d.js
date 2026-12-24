@@ -10,7 +10,7 @@ export function createKelvin(canvas, { busy, onLost }) {
   const rt = new WebGLRenderTarget(384, 192, { generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, depthBuffer: false }), quad = new BufferGeometry();
   quad.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)); quad.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 2, 0, 0, 2]), 2));
   const flat = (fragmentShader, uniforms) => { const m = new Mesh(quad, new ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false })), q = new Scene(); m.frustumCulled = false; q.add(m); return { q, u: uniforms }; };
-  const field = flat(FIELD, { uN: { value: uN }, uT: { value: 0 }, uAsp: { value: 2 }, uVel: { value: 0 }, uScroll: { value: 0 }, uPad: { value: 0 } });
+  const field = flat(FIELD, { uN: { value: uN }, uT: { value: 0 }, uAsp: { value: 2 }, uVel: { value: 0 }, uScroll: { value: 0 }, uPad: { value: 0 }, uNight: { value: 0 } });
   const back = flat('precision highp float; varying vec2 vUv; uniform sampler2D uF; uniform float uK; void main(){ vec3 c=texture2D(uF,vUv).rgb*mix(vec3(.26,.36,.56),vec3(.34,.52,.80),uK); float d=length((vUv-vec2(.5,.56))*vec2(1.5,1.)); c+=vec3(.05,.26,.62)*exp(-d*d*9.)*uK; gl_FragColor=vec4(c,1.); }', { uF: { value: rt.texture }, uK: { value: 0 } });
   const o2 = new OrthographicCamera(-1, 1, 1, -1, 0, 1), cam = new PerspectiveCamera(24, 1, 0.1, 60), scene = new Scene(), ku = { uF: { value: rt.texture }, uL: { value: new Vector3(0.7, 1.2, 1.2) }, uFlash: { value: 0 } };
   const skin = iceSkin(ku), glow = eyeGlow(), { man, head, eyes } = buildKelvin(skin, glow); scene.add(man);
@@ -39,7 +39,7 @@ export function createKelvin(canvas, { busy, onLost }) {
   const lost = (e) => { e.preventDefault(); cancelAnimationFrame(raf); onLost(); }, ro = new ResizeObserver(size); canvas.addEventListener('webglcontextlost', lost); ro.observe(canvas); size(); raf = requestAnimationFrame(frame);
   return {
     think(on) { if (on === thinking) return; thinking = on; since = 0; spots = []; if (!on) { flash = 1; nod = 1; } },
-    weigh(list) { spots = list; }, face(x, y) { aim = [x, y]; },
+    weigh(list) { spots = list; }, night(v) { field.u.uNight.value = v ? 1 : 0; dirty = true; }, face(x, y) { aim = [x, y]; },
     stop() { cancelAnimationFrame(raf); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); R.dispose(); rt.dispose(); },
   };
 }

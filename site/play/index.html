@@ -6,7 +6,8 @@
   <title>Play Subzero</title>
   <meta name="description" content="Play a full game against Subzero, a word game AI by Onyerikam Godwin. Free, in your browser.">
   <meta name="theme-color" content="#b5d9fc">
-  <style>html { background: #b5d9fc; } body { margin: 0; color: #071a3d; } #sky { position: fixed; inset: 0; background: linear-gradient(#a3d0fb, #d9ecff 58%, #f4faff); }</style>
+  <script>try { const s = localStorage.getItem('sky'); document.documentElement.dataset.sky = s || (matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day'); } catch { document.documentElement.dataset.sky = 'day'; }</script>
+  <style>html { background: #b5d9fc; } body { margin: 0; color: #071a3d; } #sky { position: fixed; inset: 0; background: linear-gradient(#a3d0fb, #d9ecff 58%, #f4faff); } [data-sky=night] { background: #061551; } [data-sky=night] #sky { background: radial-gradient(70% 38% at 8% 12%, #17a8a359, #17a8a300), radial-gradient(60% 44% at 98% 30%, #6a4fe066, #6a4fe000), linear-gradient(#040d3f, #0a2482 62%, #0f3aa8); }</style>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-wdth-normal.woff2">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3">
   <link rel="stylesheet" href="/src/play/play.css">
