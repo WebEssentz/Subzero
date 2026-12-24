@@ -16,7 +16,7 @@ const jobs = {
   load: start,
   judge: async ({ board, blanks, tiles }) => { await wordsIn; return judge(board, blanks, tiles, getLex()); },
   fit: async ({ board, blanks, rack, word }) => { await wordsIn; return fits(board, blanks, rack, word, getLex()); },
-  words: async ({ start, set }) => { await wordsIn; const lex = getLex(); return start ? browse(lex, { start, max: 240 }) : browse(lex, set === 'two' ? { length: 2 } : set === 'three' ? { length: 3, test: (w) => w.length === 3 } : { test: (w) => /Q(?!U)/.test(w) }); },
+  words: async ({ start, set }) => { await wordsIn; const all = { max: Infinity }, r = browse(getLex(), start ? { ...all, start } : set === 'q' ? { ...all, test: (w) => /Q(?!U)/.test(w) } : { ...all, length: set, test: (w) => w.length === set }); return { ok: r.ok, text: r.list.join(' ') }; }, // as one string: far quicker to hand over than thirty thousand
   think: async (d) => { await start(); const g = Object.assign(Object.create(Game.prototype), d, { rnd: Math.random, over: false }); // Subzero is told how many tiles you hold, never which. With the bag empty it can work them out, like anyone counting tiles
     if (!g.bag.length) g.racks[1 - g.current] = g.unseen().flatMap((n, t) => Array(n).fill(t)); const { mode, move } = await think(g, { onLook: (looks) => postMessage({ type: 'look', looks }) }); return { mode, move }; },
 };

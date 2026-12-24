@@ -19,7 +19,13 @@ const SITE = 'https://subzero-ruddy.vercel.app', PAGES = ['/', '/play/'], found 
     this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${PAGES.map((p) => `  <url><loc>${SITE}${p}</loc></url>`).join('\n')}\n</urlset>\n` });
   },
 };
+// Every px size in the stylesheets grows with the screen (src/unit.css says by how much). Hairlines stay hairlines, and breakpoints stay where they are.
+const grow = { postcssPlugin: 'grow', Declaration(d) {
+  if (d.grown || d.prop === '--px' || ['property', 'font-face'].includes(d.parent.parent?.name) || ['property', 'font-face'].includes(d.parent.name) || !d.value.includes('px') || d.value.includes('data:')) return; d.grown = true;
+  d.value = d.value.replace(/(?<![\w#.-])(-?)(\d*\.?\d+)px\b/g, (all, minus, n) => (+n < 2 ? all : `calc(${minus}${n} * var(--px))`));
+} };
 export default {
+  css: { postcss: { plugins: [grow] } },
   plugins: [react(), brain, found], define: { __BRAIN__: JSON.stringify({ dir: '/' + dir, size: Object.fromEntries(Object.entries(data).map(([k, b]) => [k, b.length])) }) },
   server: { headers }, preview: { headers }, worker: { format: 'es' }, optimizeDeps: { exclude: ['onnxruntime-web'] },
   build: { rollupOptions: { input: { main: at('index.html'), play: at('play/index.html') } } },

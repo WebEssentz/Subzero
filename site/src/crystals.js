@@ -1,4 +1,5 @@
 // Ice that really grows. Every crystal has a root that never moves: it starts at nothing and gets longer and thicker on that spot.
+import { unit } from './unit.js';
 const rng = (s) => () => { s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const poly = (g, p) => { g.beginPath(); g.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length; i++) g.lineTo(p[i][0], p[i][1]); };
 
@@ -105,8 +106,8 @@ export function chill(el, { box = (e) => [0, 0, e.offsetWidth, e.offsetHeight], 
   // it freezes forwards and melts backwards: every shard shrinks into its own root and the sheet draws back to where it was touched
   const run = (to) => { way = to; cancelAnimationFrame(raf); let l = 0; const step = (now) => { t += (l ? Math.min(34, now - l) : 16) * way; l = now; if (way < 0) t = Math.min(t, 540); if (t <= 0) { t = 0; c.remove(); return; } if (draw(t) || way < 0) raf = requestAnimationFrame(step); else t = 760; }; raf = requestAnimationFrame(step); };
   const start = (e) => {
-    const look = getComputedStyle(el).color; if (t > 0 && draw && was === look) return run(1); was = look; t = 0; cancelAnimationFrame(raf); if (!c.isConnected) el.append(c); const [bx, by, w, h] = box(el), W = w + 2 * T, H = h + 2 * T, k = Math.min(2, devicePixelRatio || 1), at = el.getBoundingClientRect(), hit = [Math.min(w, Math.max(0, e.clientX - at.left - bx)) + T, Math.min(h, Math.max(0, e.clientY - at.top - by)) + T];
-    c.style.cssText = `left:${bx - T}px;top:${by - T}px;width:${W}px;height:${H}px`; c.width = Math.round(W * k); c.height = Math.round(H * k);
+    const look = getComputedStyle(el).color; if (t > 0 && draw && was === look) return run(1); was = look; t = 0; cancelAnimationFrame(raf); if (!c.isConnected) el.append(c); const u = unit(), [bx, by, w, h] = box(el).map((v) => v / u), W = w + 2 * T, H = h + 2 * T, k = Math.min(2, devicePixelRatio || 1) * u, at = el.getBoundingClientRect(), hit = [Math.min(w, Math.max(0, (e.clientX - at.left) / u - bx)) + T, Math.min(h, Math.max(0, (e.clientY - at.top) / u - by)) + T];
+    c.style.cssText = `left:${(bx - T) * u}px;top:${(by - T) * u}px;width:${W * u}px;height:${H * u}px`; c.width = Math.round(W * k); c.height = Math.round(H * k);
     const R = rng(Math.round(w * 7 + h)), q = Math.min(r, h / 2), arc = Math.PI / 2 * q, sides = [[w - 2 * q, 0], [h - 2 * q, 1], [w - 2 * q, 2], [h - 2 * q, 3]], far = Math.hypot(Math.max(hit[0] - T, W - T - hit[0]), Math.max(hit[1] - T, H - T - hit[1])), list = [];
     const rimAt = (m) => { for (const [len, i] of sides) { const o = i * Math.PI / 2 - Math.PI / 2, cx = i === 0 || i === 3 ? q : w - q, cy = i < 2 ? q : h - q; if (m < len) { const a = o + Math.PI / 2; return [cx + Math.cos(o) * q + Math.cos(a) * m, cy + Math.sin(o) * q + Math.sin(a) * m, o]; } m -= len; if (m < arc) { const a = o + m / q, x = i === 0 || i === 1 ? w - q : q, y = i === 1 || i === 2 ? h - q : q; return [x + Math.cos(a) * q, y + Math.sin(a) * q, a]; } m -= arc; } return null; };
     const add = (s, x, y) => { s.t = Math.hypot(x - hit[0], y - hit[1]) / far * 340 + R() * 70; s.d = 230 + R() * 120; if (Math.abs(x - W / 2) > w / 2 - 3) { s.len *= 0.5; s.w *= 0.6; } list.push(s); }; // short at the sides, so it never reaches a neighbour

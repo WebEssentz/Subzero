@@ -1,0 +1,2 @@
+/* big screens show the laptop design, larger, instead of a small one lost in the middle. The build turns every size written in px into a multiple of --px */
+:root { --px: 1px; } @media (min-width: 1500px) and (min-aspect-ratio: 1/1) { :root { --px: clamp(1px, min(100vw / 1500, 100svh / 700), 2.2px); } }

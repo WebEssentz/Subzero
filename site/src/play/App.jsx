@@ -1,4 +1,5 @@
 import { chill, growOn, rim, round } from '../crystals.js';
+import { unit } from '../unit.js';
 import { Match } from './Match.jsx';
 import { Words } from './Words.jsx';
 import moonArt from '../art/moon-small.webp';
@@ -22,7 +23,7 @@ const Cell = memo(function Cell({ q, l, blank, flip, mine, fresh, at, across, n,
   </div>;
 });
 
-const cold = (e) => { if (e && !e.classList.contains('chills')) chill(e, { r: 13, still, box: (q) => [-11, q.offsetHeight / 2 - 21, q.offsetWidth + 24, 42] }); }; // the name freezes over under the pointer
+const cold = (e) => { if (e && !e.classList.contains('chills')) chill(e, { r: 13, still, box: (q) => [-11 * unit(), q.offsetHeight / 2 - 21 * unit(), q.offsetWidth + 24 * unit(), 42 * unit()] }); }; // the name freezes over under the pointer
 function Sky() { // the same sun and moon as the footer of the homepage
   const [night, setN] = useState(isNight); useEffect(() => onSky(setN), []);
   return <button className="sky" role="switch" aria-checked={night} aria-label="Dark mode" data-side="wide" data-tip={night ? 'Switch to light mode' : 'Switch to dark mode'} data-now={night ? 'Dark mode' : 'Light mode'} onClick={() => setNight(!isNight())}><i><img src={sunArt} alt="" /></i><img src={moonArt} alt="" /></button>;
@@ -46,8 +47,9 @@ function Beam({ lay }) { // a line of light runs along the squares, then the hin
 // Ice: a canvas of crystals that grow where they are rooted
 function Ice({ plan, wait, className }) { const ref = useRef(null); useEffect(() => growOn(ref.current, plan, { wait, still }), []); return <canvas ref={ref} className={'ice ' + (className || '')} aria-hidden="true" />; }
 const PAST = 0.062, onBoard = (w) => { const b = w / (1 + PAST * 2); return rim({ x: b * PAST, y: b * PAST, w: b, h: b, unit: b, reach: b / 2, out: true }); }; // the canvas reaches a little past the board
-const onCard = (corners) => (w, h) => rim({ w, h, unit: Math.min(w, 460), corners, reach: Math.min(w, 460) * 0.52, small: 0.035, big: 0.11, step: 0.036, fan: 0.18, seed: 9 });
-const onScreen = (w, h) => { const u = Math.min(w, h, 760); return rim({ w, h, unit: u, reach: Math.max(w, h) / 2, small: 0.06, big: 0.11, step: 0.058, fan: 0.16, seed: 5 }); };
+const onCard = (corners) => (w, h) => rim({ w, h, unit: Math.min(w, 460 * unit()), corners, reach: Math.min(w, 460 * unit()) * 0.52, small: 0.035, big: 0.11, step: 0.036, fan: 0.18, seed: 9 });
+const onScreen = (w, h) => { const u = Math.min(w, h, 760 * unit()); return rim({ w, h, unit: u, reach: Math.max(w, h) / 2, small: 0.06, big: 0.11, step: 0.058, fan: 0.16, seed: 5 }); };
+const edge = (w, h) => rim({ w, h, unit: Math.min(w, 460 * unit()), corners: ['tl', 'tr'], reach: Math.min(w, 460 * unit()) * 0.46, small: 0.018, big: 0.05, step: 0.022, fan: 0.085, seed: 9 }); // short, for a sheet full of words
 const TWO = onCard(['tr', 'bl']), TOP = onCard(['tl', 'tr']), LOST = onCard(['bl', 'tl', 'tr']);
 // Round the frame it sits underneath the squares, so it never covers one, and fades back a little when you lead
 const GLINT = [[5, 7, 0], [93, 12, 2.1], [11, 90, 3.7], [88, 86, 1.2], [96, 47, 4.6], [38, 97, 5.4]];
@@ -85,6 +87,8 @@ const Rules = ({ touch, onClose, onWords }) => {
   <div className={on(5)}><div className="show check" aria-hidden="true"><Bit l={9} i={3} /><Bit l={14} i={4} /><Icon d="M4.500 12.500l5 5 10-11" /><Bit l={9} i={7} /><Bit l={0} i={8} /><Icon d="M6 6l12 12M18 6 6 18" /></div><p><b>Check a word</b>JO counts, JA doesn’t. <button className="open" onClick={onWords}>Open the word list</button></p></div>
 </div>{one && <div className="steps" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} className={i === at ? 'on' : ''} />)}</div>}<div className="row"><button className="btn" onClick={next}>{one && at < 5 ? 'Next' : 'Got it'}</button></div></Sheet>;
 };
+// Every window leaves the way it came. The card drops away first, then whatever comes next happens
+const shut = (then) => { const d = [...document.querySelectorAll('dialog[open]')].at(-1); if (!d || still) return then(); if (d.classList.contains('shut')) return; d.classList.add('shut'); setTimeout(then, 240); };
 function Sheet({ title, onClose, children, wide, top, className = '', ice = TWO, onPointerMove, onPointerLeave }) {
   const ref = useRef(null), away = useRef(false); useEffect(() => { const d = ref.current; d.showModal(); return () => d.close(); }, []);
   const off = (e) => { const r = ref.current.getBoundingClientRect(); return e.target === ref.current && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom); }; // only a press that starts and ends in the dark around the card closes it
@@ -217,6 +221,7 @@ export function App() {
   const step = (q, across, n = 1) => { const st = across ? 1 : 15; for (let x = q + st * n; ; x += st * n) { if (x < 0 || x > 224 || (across && Math.floor(x / 15) !== Math.floor(q / 15))) return null; if (!full(x)) return x; } };
   const go = () => { const { verdict: v, down: d, yours: y } = now.current; if (!y) return; if (d.length && v?.of !== d) { want.current = d.length; return; } want.current = 0; if (!v?.ok) { if (d.length) refuse('', boardEl.current); return; } snd.word(d.length, Math.min(d.length, now.current.T.g.bag.length)); setSpell([]); setT((t) => play(t, v.move, d.map((x) => x.id))); setDown([]); setCur(null); setPick(null); };
   const doSwap = () => { const ids = [...swap], w = T.tiles.filter((x) => swap.has(x.id)).map((x) => x.t); setSwap(null); setT((t) => play(t, { s: 0, r: -1, c: -1, h: false, w, p: 0, b: 0 }, ids)); };
+  const off = () => setAsk(null);
   const again = () => { recall(); setSwap(null); setAsk(null); setSeenEnd(false); setT((t) => deal(t.turns ? 1 - t.first : t.first)); };
   const tip = T.tip?.turn === T.turns ? T.tip.m : null; // this turn's hint, already paid for
   // One tap: the best word goes straight onto the board, named and scored, for you to play or clear
@@ -335,15 +340,15 @@ export function App() {
     </main>
     <p className="sr" role="status">{g.over ? (won > 0 ? 'You won' : won < 0 ? 'Subzero won' : 'A tie') + `, ${a} to ${b}.` : yours && T.last[1] ? `Subzero: ${T.last[1].title}. Your turn. ${line}` : line}</p>
     {moved && <Sheet title="Playing in another tab" onClose={() => {}}><p>Your game carried on there. Bring it back here whenever you like.</p><div className="row"><button className="btn" onClick={() => location.reload()}>Play here</button></div></Sheet>}
-    {ask?.kind === 'blank' && !moved && <Sheet title="Pick a letter" onClose={() => setAsk(null)}><div className="abc">{Array.from({ length: 26 }, (_, l) => <button key={l} className="tl" onClick={() => { if (ask.q === undefined) addLetter({ l, id: ask.tile.id, own: true, b: true }); else put({ ...ask.tile, l }, ask.q); setAsk(null); }}>{chr(l)}</button>)}</div></Sheet>}
-    {ask?.kind === 'bag' && <Sheet title="Letters still out there" wide onClose={() => setAsk(null)}><p>{unseen ? `${unseen} in the bag, ${g.racks[1].length} with Subzero.` : 'The bag is empty, so these are all with Subzero.'}</p><div className="count">{outThere(g).map((n, l) => <div key={l} className={n ? '' : 'none'}><span className="tl">{l === BLANK ? '' : chr(l)}</span>{n}</div>)}</div><div className="row"><button className="btn" onClick={() => setAsk(null)}>Back to the game</button></div></Sheet>}
-    {ask?.kind === 'pass' && <Sheet title="Pass this turn?" onClose={() => setAsk(null)}><p>You score nothing and Subzero plays next.</p><div className="row"><button className="btn" onClick={() => { setAsk(null); setT((t) => play(t, null)); }}>Pass</button><button className="btn soft" onClick={() => setAsk(null)}>Keep playing</button></div></Sheet>}
-    {ask?.kind === 'new' && !g.over && <Leave g={g} thinking={thinking} onStay={() => setAsk(null)} onLeave={again} />}
-    {ask?.kind === 'help' && <Rules touch={touch} onClose={() => setAsk(null)} onWords={() => setAsk({ kind: 'words' })} />}
-    {ask?.kind === 'match' && <Sheet title="The match" className="sheet2" onClose={() => setAsk(null)}><Match T={T}><button className="btn soft" onClick={() => setAsk(null)}>{g.over ? 'See the board' : 'Back to the game'}</button></Match></Sheet>}
-    {ask?.kind === 'words' && <Sheet title="Word list" className="words" onClose={() => setAsk(null)}><Words ask={(...a) => mind.current.ask(...a)} touch={touch} val={VAL} /><div className="row"><button className="btn" onClick={() => setAsk(null)}>Back to the game</button></div></Sheet>}
+    {ask?.kind === 'blank' && !moved && <Sheet title="Pick a letter" onClose={() => shut(off)}><div className="abc">{Array.from({ length: 26 }, (_, l) => <button key={l} className="tl" onClick={() => { if (ask.q === undefined) addLetter({ l, id: ask.tile.id, own: true, b: true }); else put({ ...ask.tile, l }, ask.q); shut(off); }} style={{ '--i': l }}>{chr(l)}</button>)}</div></Sheet>}
+    {ask?.kind === 'bag' && <Sheet title="Letters still out there" wide onClose={() => shut(off)}><p>{unseen ? `${unseen} in the bag, ${g.racks[1].length} with Subzero.` : 'The bag is empty, so these are all with Subzero.'}</p><div className="count">{outThere(g).map((n, l) => <div key={l} className={n ? '' : 'none'} style={{ '--i': l }}><span className="tl">{l === BLANK ? '' : chr(l)}</span>{n}</div>)}</div><div className="row"><button className="btn" onClick={() => shut(off)}>Back to the game</button></div></Sheet>}
+    {ask?.kind === 'pass' && <Sheet title="Pass this turn?" onClose={() => shut(off)}><p>You score nothing and Subzero plays next.</p><div className="row"><button className="btn" onClick={() => shut(() => { setAsk(null); setT((t) => play(t, null)); })}>Pass</button><button className="btn soft" onClick={() => shut(off)}>Keep playing</button></div></Sheet>}
+    {ask?.kind === 'new' && !g.over && <Leave g={g} thinking={thinking} onStay={off} onLeave={again} />}
+    {ask?.kind === 'help' && <Rules touch={touch} onClose={() => shut(off)} onWords={() => shut(() => setAsk({ kind: 'words' }))} />}
+    {ask?.kind === 'match' && <Sheet title="The match" className="sheet2" onClose={() => shut(off)}><Match T={T}><button className="btn soft" onClick={() => shut(off)}>{g.over ? 'See the board' : 'Back to the game'}</button></Match></Sheet>}
+    {ask?.kind === 'words' && <Sheet title="Word list" className="words" ice={edge} onClose={() => shut(off)}><Words ask={(...a) => mind.current.ask(...a)} touch={touch} val={VAL} onClose={() => shut(off)} /></Sheet>}
     {g.over && won < 0 && showEnd && !seenEnd && <div className="iced" aria-hidden="true"><Ice plan={onScreen} wait={150} /></div>}
-    {g.over && showEnd && !seenEnd && <Sheet ice={won < 0 ? LOST : TWO} title={won > 0 ? 'You beat Subzero' : won < 0 ? 'Subzero wins' : 'It’s a tie'} className={won < 0 ? 'frozen' : ''} onClose={() => setSeenEnd(true)} top={<div className={'hero' + (won > 0 ? ' won' : '')}><img src="/still/kelvin-face.webp" alt="" width="1200" height="606" />{won > 0 && Array.from({ length: 18 }, (_, i) => <i key={i} style={{ '--x': (i * 37) % 100 + '%', '--w': (i * 53) % 900 + 'ms', '--z': 0.6 + ((i * 29) % 10) / 12 }} />)}</div>}>
-      <div className="final"><div className={won < 0 ? 'less' : ''}><span>You</span><b>{a}</b></div><div className={won > 0 ? 'less' : ''}><span>Subzero</span><b>{b}</b></div></div><p>{won > 0 ? `By ${a - b} ${a - b > 1 ? 'points' : 'point'}.` : won < 0 ? `By ${b - a} ${b - a > 1 ? 'points' : 'point'}.` : ''}{won !== 0 && T.best && <br />}{T.best && `Your best word was ${T.best.w}, for ${T.best.s}.`}<br />{T.hints ? `You used ${T.hints} ${T.hints > 1 ? 'hints' : 'hint'}.` : 'You used no hints.'}</p><div className="row"><button className="btn" onClick={again}>Play again</button><button className="btn soft" onClick={() => { setSeenEnd(true); setAsk({ kind: 'match' }); }}>See the match</button></div></Sheet>}
+    {g.over && showEnd && !seenEnd && <Sheet ice={won < 0 ? LOST : TWO} title={won > 0 ? 'You beat Subzero' : won < 0 ? 'Subzero wins' : 'It’s a tie'} className={won < 0 ? 'frozen' : ''} onClose={() => shut(() => setSeenEnd(true))} top={<div className={'hero' + (won > 0 ? ' won' : '')}><img src="/still/kelvin-face.webp" alt="" width="1200" height="606" />{won > 0 && Array.from({ length: 18 }, (_, i) => <i key={i} style={{ '--x': (i * 37) % 100 + '%', '--w': (i * 53) % 900 + 'ms', '--z': 0.6 + ((i * 29) % 10) / 12 }} />)}</div>}>
+      <div className="final"><div className={won < 0 ? 'less' : ''}><span>You</span><b>{a}</b></div><div className={won > 0 ? 'less' : ''}><span>Subzero</span><b>{b}</b></div></div><p>{won > 0 ? `By ${a - b} ${a - b > 1 ? 'points' : 'point'}.` : won < 0 ? `By ${b - a} ${b - a > 1 ? 'points' : 'point'}.` : ''}{won !== 0 && T.best && <br />}{T.best && `Your best word was ${T.best.w}, for ${T.best.s}.`}<br />{T.hints ? `You used ${T.hints} ${T.hints > 1 ? 'hints' : 'hint'}.` : 'You used no hints.'}</p><div className="row"><button className="btn" onClick={() => shut(again)}>Play again</button><button className="btn soft" onClick={() => shut(() => { setSeenEnd(true); setAsk({ kind: 'match' }); })}>See the match</button></div></Sheet>}
   </div>;
 }

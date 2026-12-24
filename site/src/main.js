@@ -1,3 +1,4 @@
+import { enlarge, unit } from './unit.js';
 import { createMatch } from './match.js';
 import game from './game.json';
 import face from './face.js';
@@ -131,9 +132,9 @@ const nextIce = () => { if (busyIce) return; const c = line.shift(); if (!c) ret
 const seen = new IntersectionObserver((es) => es.forEach(({ target: c, isIntersecting: v }) => { if (!v) { const i = line.indexOf(c); if (i >= 0) line.splice(i, 1); if (busyIce === c) c.ice.finish(); return; } if (c.ice.state !== 'new' || line.includes(c)) return; if (reduced) c.ice.finish(); else { line.push(c); setTimeout(nextIce, 60); } /* nothing shows before it is on screen; a fast scroll only makes it grow faster */ }), { rootMargin: '0px 0px -12% 0px' });
 const near = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { near.unobserve(e.target); fonts.then(() => setTimeout(() => e.target.ice.ready(), 300)); } }), { rootMargin: '1800px 0px' });
 const frost = (c, plan, order = ends, span) => { c.ice = grower(c, plan, { order, span, onEnd: () => { seen.unobserve(c); if (busyIce === c) { busyIce = null; nextIce(); } } }); near.observe(c); fonts.then(() => seen.observe(c)); };
-setTimeout(() => all('#nav .rime').forEach((c, i) => growOn(c, (w, h) => brim(w, h, i, 20, small_() ? 1.2 : 1.55, 26), { still: true })), 2600); // part of the bar itself, so it is simply there when the bar forms
-all('.lip canvas').forEach((c, i) => frost(c, (w) => lip({ w, r: parseFloat(getComputedStyle(c.parentNode.nextElementSibling).borderTopLeftRadius), up: small_() ? 44 : 64, k: small_() ? 0.66 : 1.1, seed: 31 + i * 8 }), ends, 1700));
-frost($('.den .rime'), (w, h) => { const u = Math.min(w, 760); return rim({ w, h, unit: u, corners: small_() ? ['bl', 'br'] : ['tl', 'tr'], reach: u * 0.46, small: 0.02, big: 0.085, step: 0.03, fan: 0.12, seed: 23 }); }, (s, w, h) => ends(s, w) + (small_() ? h - s.y : s.y), 1300);
+setTimeout(() => all('#nav .rime').forEach((c, i) => growOn(c, (w, h) => enlarge(brim(w / unit(), h / unit(), i, 20, small_() ? 1.2 : 1.55, 26)), { still: true })), 2600); // part of the bar itself, so it is simply there when the bar forms
+all('.lip canvas').forEach((c, i) => frost(c, (w) => enlarge(lip({ w: w / unit(), r: parseFloat(getComputedStyle(c.parentNode.nextElementSibling).borderTopLeftRadius) / unit(), up: small_() ? 44 : 64, k: small_() ? 0.66 : 1.1, seed: 31 + i * 8 })), ends, 1700));
+frost($('.den .rime'), (w, h) => { const u = Math.min(w, 760 * unit()); return rim({ w, h, unit: u, corners: small_() ? ['bl', 'br'] : ['tl', 'tr'], reach: u * 0.46, small: 0.02, big: 0.085, step: 0.03, fan: 0.12, seed: 23 }); }, (s, w, h) => ends(s, w) + (small_() ? h - s.y : s.y), 1300);
 frost($('.mega .rime'), () => { const c = $('.mega .rime').getBoundingClientRect(), fs = parseFloat(getComputedStyle(mega).fontSize), spots = []; megaL.forEach((l) => { const q = document.createRange(); q.selectNodeContents(l); const r = q.getBoundingClientRect(), p = letters[l.textContent].p, x = r.left - c.left, y = r.top - c.top + letters.asc * fs; for (let i = 0; i < p.length; i += 3) spots.push([x + p[i] * fs, y + p[i + 1] * fs, p[i + 2], Math.sin(p[i + 2]) < 0 && p[i + 1] > -0.3]); }); return onLetters(spots, fs); }, along, 1700);
 
 /* the sun over the name in the footer: pull it down behind the letters, or press it, and night comes up. The moon does the same for day */
@@ -171,8 +172,8 @@ const letGo = (e) => { if (!pull) return; heaven.classList.remove('held'); if (!
 dusk.addEventListener('pointerup', letGo); dusk.addEventListener('pointercancel', letGo);
 dusk.addEventListener('click', () => { if (dragged) { dragged = false; return; } if (!setting) goDown(); });
 // links that freeze over under the pointer, the way he does it
-chill($('.brand'), { r: 13, still: reduced, box: (e) => { const a = e.firstElementChild, b = e.lastElementChild.matches('canvas') ? e.lastElementChild.previousElementSibling : e.lastElementChild; return [a.offsetLeft - 11, e.offsetHeight / 2 - 22, b.offsetLeft + b.offsetWidth - a.offsetLeft + 24, 44]; } });
-all('.btn').forEach((e) => chill(e, { r: parseFloat(getComputedStyle(e).borderTopLeftRadius), still: reduced })); all('.also a').forEach((e) => chill(e, { r: 12, still: reduced, box: (q) => [-13, 0, q.offsetWidth + 27, q.offsetHeight] }));
+chill($('.brand'), { r: 13, still: reduced, box: (e) => { const a = e.firstElementChild, b = e.lastElementChild.matches('canvas') ? e.lastElementChild.previousElementSibling : e.lastElementChild; const u = unit(); return [a.offsetLeft - 11 * u, e.offsetHeight / 2 - 22 * u, b.offsetLeft + b.offsetWidth - a.offsetLeft + 24 * u, 44 * u]; } });
+all('.btn').forEach((e) => chill(e, { r: parseFloat(getComputedStyle(e).borderTopLeftRadius) / unit(), still: reduced })); all('.also a').forEach((e) => chill(e, { r: 12, still: reduced, box: (q) => [-13 * unit(), 0, q.offsetWidth + 27 * unit(), q.offsetHeight] }));
 createMatch({ reduced }); measure(); setTimeout(() => all('img').forEach((i) => i.decode?.().catch(() => {})), 2600); new ResizeObserver(measure).observe(document.body); new ResizeObserver(survey).observe(now); // the caption's height decides where the board stops
 
 /* opening: the mark draws itself on blue, then flies into the navbar as the ice comes up behind it */
