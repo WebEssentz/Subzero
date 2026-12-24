@@ -1,3 +1,4 @@
+import { lastList } from './lists.js';
 // The page's side of the worker: ask, get a promise back.
 // If the extra processor cores never start, the engine waits for them without a word, which looks like loading forever. So Subzero starts again on one core: at once if a helper failed to load, or after a fair time if nothing happens at all. Only that second kind is remembered, because it says something about the device.
 const KEY = 'subzero-one-core', FAIR = 25000, one = () => { try { return !!localStorage.getItem(KEY); } catch { return false; } };
@@ -17,7 +18,7 @@ function createMind() {
     w.onerror = again; if (single) w.postMessage({ id: 0, type: 'one' }); wait.forEach((_, id) => post(id));
   }
   m.ask = (type, data) => new Promise((ok, no) => { wait.set(++n, { ok, no, type, data }); post(n); }); m.stop = () => { gone = true; clearTimeout(timer); w.terminate(); };
-  open(); m.up = m.ask('load'); m.up.catch(() => {}); return m;
+  open(); m.up = m.ask('load', { bit: lastList().bit }); m.up.catch(() => {}); return m;
 }
 // Subzero starts loading the moment this file is here, while the pen is still drawing the opening
 let early = createMind();

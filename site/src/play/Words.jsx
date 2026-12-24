@@ -3,7 +3,7 @@ import { unit } from '../unit.js';
 import { Drawing } from './Drawing.jsx';
 
 // The whole dictionary, open to everyone. Type to check a word, or read through every length from A to Z. Only the rows near the screen exist, so thirty thousand words scroll as easily as thirty.
-const LENGTHS = Array.from({ length: 14 }, (_, i) => i + 2), ALL = '178,691', SEEN = new Map(), n_ = (n, one, many) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
+const LENGTHS = Array.from({ length: 14 }, (_, i) => i + 2), SEEN = new Map(), n_ = (n, one, many) => `${n.toLocaleString('en')} ${n === 1 ? one : many}`;
 
 function Long({ groups, side, onPick, spot, rail }) { // groups: [{ name, words, size }]. side: names stand to the left of their words, else above them
   const box = useRef(null), [view, setView] = useState({ w: 0, h: 0, top: 0 }), [held, setHeld] = useState(null), born = useRef(0), u = unit(), ROW = 40 * u, HEAD = side ? 0 : 44 * u, LEFT = side ? 38 * u : 0;
@@ -20,12 +20,13 @@ function Long({ groups, side, onPick, spot, rail }) { // groups: [{ name, words,
   </div>;
 }
 
-export function Words({ ask, touch, val, onClose }) {
+export function Words({ ask, list, touch, val, onClose }) {
+  const ALL = list.size.toLocaleString('en'), mine = (k) => list.id + k;
   const [text, setText] = useState(''), [set, setSet] = useState(2), [got, setGot] = useState(null), box = useRef(null), chips = useRef(null), back = useRef(0), [pill, setPill] = useState(null), key = text || set, spot = useRef(0), pen = useRef(null), [load, setLoad] = useState('on'); // load: the pen is writing, or fading away under the words, or gone
   useEffect(() => { if (!touch) box.current.focus(); }, []);
   useEffect(() => {
     let gone = false; const slow = setTimeout(() => setLoad('on'), 160), show = async (r) => { clearTimeout(slow); if (gone) return; await pen.current?.rest(); if (gone) return; setGot({ ...r, key, text }); setLoad((l) => (l ? 'out' : '')); setTimeout(() => { if (!gone) setLoad(''); }, 420); };
-    if (SEEN.has(key)) show(SEEN.get(key)); else ask('words', text ? { start: text } : { set }).then((r) => { const v = { ok: r.ok, list: r.text ? r.text.split(' ') : [] }; if (!text) SEEN.set(key, v); show(v); }, () => {});
+    if (SEEN.has(mine(key))) show(SEEN.get(mine(key))); else ask('words', text ? { start: text } : { set }).then((r) => { const v = { ok: r.ok, list: r.text ? r.text.split(' ') : [] }; if (!text) SEEN.set(mine(key), v); show(v); }, () => {});
     return () => { gone = true; clearTimeout(slow); };
   }, [key]);
   const groups = useMemo(() => { const m = new Map(); if (got) for (const w of got.list) { const k = got.text ? w.length : w[0]; let g = m.get(k); if (!g) m.set(k, (g = { name: got.text ? `${k} letters` : k, words: [], size: 0, k })); g.words.push(w); if (w.length > g.size) g.size = w.length; } return got?.text ? [...m.values()].sort((a, b) => a.k - b.k) : [...m.values()]; }, [got]);
@@ -35,15 +36,15 @@ export function Words({ ask, touch, val, onClose }) {
   const grab = { onPointerDown: (e) => { if (e.pointerType === 'mouse' || innerWidth > 559) return; e.currentTarget.setPointerCapture(e.pointerId); hold.current = { y: e.clientY, d: 0, t: e.timeStamp, v: 0 }; sheet().style.transition = 'none'; }, onPointerMove: (e) => { const h = hold.current; if (!h) return; const d = Math.max(0, e.clientY - h.y); h.v = (d - h.d) / Math.max(1, e.timeStamp - h.t); h.d = d; h.t = e.timeStamp; sheet().style.translate = `0 ${d}px`; }, onPointerUp: () => { const h = hold.current; if (!h) return; hold.current = null; if (h.d > 130 || (h.d > 24 && h.v > 0.5)) return onClose(); const s = sheet().style; s.transition = 'translate .35s cubic-bezier(.2, 1, .3, 1)'; s.translate = '0 0'; } }; grab.onPointerCancel = grab.onPointerUp;
   useEffect(() => { const v = window.visualViewport, d = sheet(); if (!v) return; const fit = () => d.style.setProperty('--kb', Math.max(0, Math.round(innerHeight - v.height)) + 'px'); fit(); v.addEventListener('resize', fit); return () => v.removeEventListener('resize', fit); }, []);
   const now = got?.key === key, worth = [...text].reduce((a, c) => a + val[c.charCodeAt(0) - 65], 0), more = now && text ? got.list.length - (got.ok ? 1 : 0) : 0;
-  const says = !text ? (now ? `${got.list.length.toLocaleString('en')} of ${ALL} words have ${set === 'q' ? 'a Q without a U' : `${set} letters`}` : `${ALL} words`) : !now ? '\u00a0' : text.length < 2 ? `${n_(more, 'word starts', 'words start')} with ${text}` : `${text} ${got.ok ? 'counts' : 'doesn’t count'}. ${more ? `${n_(more, 'longer word starts', 'longer words start')} with it.` : 'No longer word starts with it.'}`;
+  const says = !text ? (now ? `${got.list.length.toLocaleString('en')} of ${ALL} words have ${set === 'q' ? 'a Q and no U' : `${set} letters`}` : `${ALL} words`) : !now ? '\u00a0' : text.length < 2 ? `${n_(more, 'word starts', 'words start')} with ${text}` : `${text} ${got.ok ? 'counts' : 'doesn’t count'}. ${more ? `${n_(more, 'longer word starts', 'longer words start')} with it.` : 'No longer word starts with it.'}`;
   const clear = () => { spot.current = back.current; setText(''); if (!touch) box.current.focus(); }, pick = (w, y) => { if (!text) back.current = y; spot.current = 0; setText(w); };
   return <>
     <div className="grip" aria-hidden="true" {...grab} /><button className="x" aria-label="Close the word list" onClick={onClose}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
-    <p className="sub" role="status">{says}</p>
+    <p className="sub" role="status">{says}{!text && <>. <a href="/word-lists.txt" target="_blank" rel="noopener">About the lists</a></>}</p>
     <label className="ask"><input ref={box} value={text} maxLength={15} placeholder="Type a word" aria-label="Type a word to check it" autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck="false" enterKeyHint="done" onKeyDown={(e) => { if (e.key === 'Enter') e.target.blur(); }} onChange={(e) => { const v = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); spot.current = v ? 0 : back.current; setText(v); }} />
       {text.length > 1 && now && <span key={text + got.ok} className={got.ok ? 'yes' : 'nope'} aria-hidden="true">{got.ok ? n_(worth, 'point', 'points') : 'No'}</span>}{text && <button className="wipe" aria-label="Clear" onClick={(e) => { e.preventDefault(); clear(); }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg></button>}</label>
     {text ? <div className={'spelt' + (now && text.length > 1 ? (got.ok ? ' good' : ' bad') : '')} style={{ '--n': text.length }} aria-hidden="true">{[...text].map((c, i) => <i key={i + c} style={{ '--i': i }}>{c}<sub>{val[c.charCodeAt(0) - 65]}</sub></i>)}</div>
-      : <div className="sets" ref={chips} role="group" aria-label="Which words">{pill && <u style={{ width: pill.width, transform: `translateX(${pill.left}px)` }} />}{['q', ...LENGTHS].map((k) => <button key={k} aria-pressed={set === k} aria-label={k === 'q' ? undefined : `${k} letters`} onClick={() => { back.current = spot.current = 0; setSet(k); }}>{k === 'q' ? 'Q without U' : <>{k}{set === k && <span> letters</span>}</>}</button>)}</div>}
+      : <div className="sets" ref={chips} role="group" aria-label="Which words">{pill && <u style={{ width: pill.width, transform: `translateX(${pill.left}px)` }} />}{(list.id === 'everyday' ? LENGTHS : ['q', ...LENGTHS]).map((k) => <button key={k} aria-pressed={set === k} aria-label={k === 'q' ? undefined : `${k} letters`} onClick={() => { back.current = spot.current = 0; setSet(k); }}>{k === 'q' ? 'Q without U' : <>{k}{set === k && <span> letters</span>}</>}</button>)}</div>}
     <div className={'shelves' + (load === 'on' ? ' waiting' : '')}>{got && <Long groups={groups} side={!got.text} rail={!got.text} spot={spot.current} onPick={pick} />}{load && <Drawing pen={pen} out={load === 'out'}>{load === 'on' ? 'Opening the list' : ''}</Drawing>}</div>
   </>;
 }

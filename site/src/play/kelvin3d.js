@@ -22,7 +22,7 @@ export function createKelvin(canvas, { busy, onLost, onSlow }) {
   let dirty = true, thinking = false, spots = [], aim = [0, 0], k = 0, yaw = 0, pit = 0, vy = 0, vp = 0, gaze = 0, flash = 0, nod = 0, spin = 0, t = 0, since = 0, last = 0, raf = 0, odd = 0, slow = 0, seen = 0, late = 0;
   const clamp = (v, m) => Math.max(-m, Math.min(m, v));
   function frame(now) {
-    raf = requestAnimationFrame(frame); if (busy() || !W) { last = now; return; } if (!thinking && k < 0.01 && !dirty && (odd ^= 1)) return; // half speed while he waits, and still while a tile is in your hand
+    raf = requestAnimationFrame(frame); const b0 = busy(); if (!W || b0 === 'moving' || (b0 && !dirty)) { last = now; return; } /* he draws himself once behind the picker, so he is already there when it leaves */ if (!thinking && k < 0.01 && !dirty && (odd ^= 1)) return; // half speed while he waits, and still while a tile is in your hand
     const gap = now - last, dt = Math.min(gap / 1000, 0.05); last = now; dirty = false; t += dt;
     if (gap < 200 && ++seen > 20) { slow += (gap - slow) * 0.05; if (slow > 44 && dpr > 0.8) { dpr = Math.max(0.75, dpr * 0.75); slow = 0; seen = 0; size(); } }
     if (!thinking && !document.hidden) { late = gap > 105 ? late + 1 : Math.max(0, late - 1); if (late > 24) return onSlow(); } // under ten pictures a second, even at the lightest and with nothing else going on: the still one is better company
@@ -41,6 +41,6 @@ export function createKelvin(canvas, { busy, onLost, onSlow }) {
   return {
     think(on) { if (on === thinking) return; thinking = on; since = 0; spots = []; if (!on) { flash = 1; nod = 1; } },
     weigh(list) { spots = list; }, night(v) { field.u.uNight.value = v ? 1 : 0; dirty = true; }, face(x, y) { aim = [x, y]; },
-    stop() { cancelAnimationFrame(raf); ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); R.dispose(); rt.dispose(); },
+    stop(hold) { cancelAnimationFrame(raf); if (hold) return; ro.disconnect(); canvas.removeEventListener('webglcontextlost', lost); R.dispose(); rt.dispose(); },
   };
 }

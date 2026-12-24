@@ -10,22 +10,26 @@ const SYN = new Float64Array(27); SYN[S] = 0.8; SYN[BLANK] = 1.5; SYN[E] = SYN[R
 export const BONUS = new Uint8Array(225);
 [[4, [0, 7, 14, 105, 119, 210, 217, 224]], [3, [16, 32, 48, 64, 112, 28, 42, 56, 70, 154, 168, 182, 196, 160, 176, 192, 208]], [2, [20, 24, 76, 80, 84, 88, 136, 140, 144, 148, 200, 204]], [1, [3, 11, 36, 38, 45, 52, 59, 92, 96, 98, 102, 108, 116, 122, 126, 128, 132, 165, 172, 179, 186, 188, 213, 221]]].forEach(([k, l]) => l.forEach((p) => (BONUS[p] = k)));
 
-/** Word list as a compact tree. The words must be sorted, upper case, one per line. */
+/** Word lists as one compact tree. The words must be sorted, upper case, one per line. After an empty line there can be one character per word, saying which lists it is on (see lists.js). */
 export class Lexicon {
   constructor(text) {
-    const words = text.split(/\r?\n/).filter((w) => w.length > 1 && w.length <= BS && /^[A-Z]+$/.test(w)); this.size = words.length;
+    const [body, marks] = text.split('\n\n'), words = body.split(/\r?\n/).filter((w) => w.length > 1 && w.length <= BS && /^[A-Z]+$/.test(w)); this.size = words.length;
     let cap = 1 << 19, n = 1, L = new Uint8Array(cap), F = new Int32Array(cap), X = new Int32Array(cap), D = new Uint8Array(cap);
     const path = new Int32Array(BS + 1); let prev = '';
-    for (const w of words) {
+    for (let j = 0; j < words.length; j++) { const w = words[j];
       let k = 0; while (k < w.length && k < prev.length && w[k] === prev[k]) k++;
       for (let i = k; i < w.length; i++) {
         if (n === cap) { cap *= 2; const g = (a, T_) => { const b = new T_(cap); b.set(a); return b; }; L = g(L, Uint8Array); F = g(F, Int32Array); X = g(X, Int32Array); D = g(D, Uint8Array); }
         L[n] = w.charCodeAt(i) - 65; if (i === k && k < prev.length) X[path[i + 1]] = n; else F[path[i]] = n; path[i + 1] = n++;
       }
-      D[path[w.length]] = 1; prev = w;
+      D[path[w.length]] = marks ? marks.charCodeAt(j) - 48 : 1; prev = w;
     }
     this.L = L.slice(0, n); this.F = F.slice(0, n); this.X = X.slice(0, n); this.D = D.slice(0, n);
   }
+  /** The same tree with only one list's words in it. bit: that list's mark. */
+  only(bit) { const o = Object.create(Lexicon.prototype); let size = 0; const D = this.D.map((d) => (d & bit ? (size++, 1) : 0)); return Object.assign(o, { L: this.L, F: this.F, X: this.X, D, size }); }
+  /** The marks of every list a word is on, or 0. */
+  marks(a) { let n = 0; for (const ch of a) if (!(n = this.step(n, ch))) return 0; return this.D[n]; }
   step(n, ch) { const { L, X } = this; for (let k = this.F[n]; k; k = X[k]) if (L[k] === ch) return k; return 0; }
   has(a) { let n = 0; for (const ch of a) if (!(n = this.step(n, ch))) return false; return !!this.D[n]; }
 }
@@ -50,7 +54,7 @@ export function left(board, rack, m) {
 
 /** Every legal move, best 64 kept. A move is { s: score, r, c, h: across?, w: letters, p: tiles placed, b: which letters are blanks }.
  *  blanks marks squares holding a blank, which are worth nothing. Pass null for the old scoring that counted them at full value. */
-export function genMoves(board, rack, lex, { blanks = null, exch = false, limit = K_MOVES } = {}) {
+export function genMoves(board, rack, lex, { blanks = null, exch = false, limit = K_MOVES, through = null } = {}) {
   const { L, F, X, D } = lex, cnt = new Int8Array(26); let nBlank = 0; for (const t of rack) if (t === BLANK) nBlank++; else cnt[t]++;
   const empty = board.every((x) => x < 0), byKey = new Map();
   const cm = new Int32Array(225), cs = new Int32Array(225), hc = new Uint8Array(225), an = new Uint8Array(225), word = new Uint8Array(BS);
@@ -91,7 +95,7 @@ export function genMoves(board, rack, lex, { blanks = null, exch = false, limit 
         } else for (c0 = Math.max(pa + 1, ac - 14); c0 <= ac; c0++) { if (c0 > 0 && b[r * BS + c0 - 1] >= 0) continue; dfs(c0, 0, 0, 1, 0, 0, nBlank, false, 0); }
         pa = ac; } }
   }
-  let moves = [...byKey.values()].sort((x, y) => y.s - x.s); const swaps = [], total = moves.length;
+  let moves = [...byKey.values()].sort((x, y) => y.s - x.s); if (through) moves = moves.filter((m) => (through.h === undefined || (m.h === through.h && m.w.length > 1)) && through.qs.every((q) => { const i = m.h ? q % BS - m.c : Math.floor(q / BS) - m.r; return (m.h ? Math.floor(q / BS) === m.r : q % BS === m.c) && i >= 0 && i < m.w.length && (through.end === undefined || m.w.every((_, j) => (through.end ? j <= i : j >= i) || board[m.h ? m.r * BS + m.c + j : (m.r + j) * BS + m.c] >= 0)); })); /* only words that lie on these squares, and with end given, whose new tiles all come up to there, or all start there */ const swaps = [], total = moves.length;
   if (exch && rack.length >= 2) {
     const seen = new Set(), rate = rack.map((t) => { const dup = seen.has(t); seen.add(t); return [SYN[t] - (dup ? 0.6 : 0) - (t === Q && !rack.includes(U) ? 0.45 : 0) - (t === V || t === W ? 0.2 : 0), t]; }).sort((x, y) => x[0] - y[0]), done = new Set();
     for (const n of [2, 4, rack.length]) { if (n > rack.length) continue; const w = rate.slice(0, n).map((x) => x[1]).sort((x, y) => (x === BLANK ? -1 : x) - (y === BLANK ? -1 : y)), k = w.join(); if (!done.has(k)) { done.add(k); swaps.push({ s: 0, r: -1, c: -1, h: false, w, p: 0, b: 0 }); } }
@@ -140,7 +144,7 @@ export function judge(board, blanks, tiles, lex) {
   if (board.every((x) => x < 0)) { if (!fresh.has(112)) return no('The first word has to cross the star.'); if (tiles.length < 2) return no('Use at least two letters.'); }
   else if (!tiles.some(({ q }) => [[q % BS > 0, q - 1], [q % BS < BS - 1, q + 1], [q >= BS, q - BS], [q < 210, q + BS]].some(([ok, n]) => ok && board[n] >= 0))) return no('Join it to a word on the board.');
   const words = [main, ...tiles.map((t) => line(t.q, !h))].filter((a) => a.length > 1), text = (a) => a.map((q) => chr(b[q])).join(''), bad = [...new Set(words.filter((a) => !lex.has(a.map((q) => b[q]))).map(text))];
-  if (bad.length) return no(`${bad.join(' and ')} ${bad.length > 1 ? 'aren’t' : 'isn’t'} in the North American word list.`, bad);
+  if (bad.length) return no(`${bad.join(' and ')} ${bad.length > 1 ? 'aren’t' : 'isn’t'} on this word list.`, bad);
   let s = tiles.length === 7 ? 50 : 0; for (const a of words) { let v = 0, k = 1; for (const q of a) { const x = fresh.has(q) ? BONUS[q] : 0; v += (bl[q] ? 0 : VAL[b[q]]) * (x === 1 ? 2 : x === 2 ? 3 : 1); k *= x === 3 ? 2 : x === 4 ? 3 : 1; } s += v * k; }
   return { ok: true, why: '', bad, words: words.map(text), move: { s, r: Math.floor(main[0] / BS), c: main[0] % BS, h, w: main.map((q) => b[q]), p: tiles.length, b: main.reduce((m, q, i) => m | (fresh.has(q) && bl[q] ? 1 << i : 0), 0) } };
 }
