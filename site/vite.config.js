@@ -11,9 +11,11 @@ const { list, pieces } = pack(Object.fromEntries(Object.entries(BRAIN).map(([k, 
 };
 // these two let the browser give Subzero more than one processor core; the live host has to send them too
 const headers = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
+// Vercel Web Analytics: counts visits, without cookies. Only in what Vercel itself builds, so trying the site out at home is never counted. It has to be enabled in the project's Analytics tab
+const COUNT = process.env.VERCEL ? '<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script><script defer src="/_vercel/insights/script.js"></script>\n' : '';
 // The site's own address, used in everything search engines and share previews read. When you get a domain, change it here only.
 const SITE = 'https://subzero-ruddy.vercel.app', PAGES = ['/', '/play/'], found = {
-  name: 'found', transformIndexHtml: (html) => html.replaceAll('%SITE%', SITE),
+  name: 'found', transformIndexHtml: (html) => html.replaceAll('%SITE%', SITE).replace('</head>', COUNT + '</head>'),
   generateBundle() {
     this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n` });
     this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${PAGES.map((p) => `  <url><loc>${SITE}${p}</loc></url>`).join('\n')}\n</urlset>\n` });
