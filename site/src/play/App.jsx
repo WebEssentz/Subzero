@@ -18,6 +18,7 @@ import { drawn, remember, sparing } from '../power.js';
 const KIND = ['', 'dl', 't3', 'dw', 'tw'], MARK = ['', '2L', '3L', '2W', '3W'], SAY = ['', ', double letter', ', triple letter', ', double word', ', triple word'];
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
 const WAYS = [1, 15, -1, -15];
+const REFRESHED = performance.getEntriesByType?.('navigation')[0]?.type === 'reload';
 const unpack = (e) => { e?.decode?.().catch(() => {}); }; // his portrait is unpacked while it is still hidden, so it never appears late
 const Face = ({ l, blank }) => <>{l === BLANK ? '' : chr(l)}{!blank && l !== BLANK && <i>{VAL[l]}</i>}</>;
 
@@ -137,7 +138,7 @@ export function App() {
   const [down, setDown] = useState([]); // your tiles on the board, not played yet: { id, t, q, l }
   const [cur, setCur] = useState(null), [pick, setPick] = useState(null), [swap, setSwap] = useState(null), [ask, setAsk] = useState(null), [verdict, setVerdict] = useState(null);
   const [ready, setReady] = useState({ k: 0, up: false, bad: '' }), [thinking, setThinking] = useState(false), [seenEnd, setSeenEnd] = useState(false), [showEnd, setShowEnd] = useState(false), [looks, setLooks] = useState(null), [miss, setMiss] = useState(''), [hint, setHint] = useState(null), [sound, setSoundOn] = useState(snd.soundOn);
-  const [picking, setPicking] = useState(() => (T.turns ? '' : 'first')); // choosing the words for the next match: first, dealt while the match is laid out unseen, going while the ice clears off it
+  const [picking, setPicking] = useState(() => (T.turns && REFRESHED ? '' : 'first')); // Play always starts at the words. A match you never quit waits behind Continue there, and only a refresh goes straight back into it. The steps: first, dealt while the match is laid out unseen, going while the ice clears off it
   const mind = useRef(null), stale = useRef(false) /* a newer version is out, and this page's files are gone */, boardEl = useRef(null), rackEl = useRef(null), drag = useRef(null), now = useRef({});
   // The word you are spelling: letters typed, or tapped on your rack and on the board. spots.of says which spelling the places belong to; at is the one it lies on now
   const [spell, setSpell_] = useState([]), [places, setPlaces] = useState({ of: null, known: false, fits: [], at: -1 }), layWord = useRef(false);
@@ -242,7 +243,9 @@ export function App() {
   const off = () => setAsk(null);
   // A new game means the old one is gone, from the table and from what is saved, before you even pick your words. Leave now and come back, and you pick again
   const again = () => { setAsk(null); recall(); setSwap(null); setSeenEnd(false); setShowEnd(false); setT((t) => (t.turns ? deal(1 - t.first, t.list) : t)); setPicking('first'); };
-  const dealt = (list) => { recall(); setSwap(null); setSeenEnd(false); setShowEnd(false); setT((t) => deal(t.first, list)); setPicking('dealt'); };
+  useEffect(() => { const f = (e) => { const s = now.current; if (!e.persisted || s.picking || !s.T.turns) return; if (s.T.g.over) return comeBack.current(); setAsk(null); setPicking('first'); }; addEventListener('pageshow', f); return () => removeEventListener('pageshow', f); }, []); // the browser's back button can bring the page back exactly as it was left
+  const comeBack = useRef(); comeBack.current = again;
+  const dealt = (list) => { recall(); setSwap(null); setSeenEnd(false); setShowEnd(false); setT((t) => deal(t.turns ? 1 - t.first : t.first, list)); setPicking('dealt'); };
   // Mark an empty square, or tap a letter already on the board, and the hint is a word that goes through it
   const here = !yours || swap ? null : spell.length ? (spell.every((x) => x.id === undefined && x.q !== undefined) ? { qs: spell.map((x) => x.q) } : null) : cur && !full(cur.q) && (!down.length || down === hint?.lay) ? { qs: [cur.q], h: cur.dir % 2 === 0, end: cur.dir > 1 } : null, spotKey = here && here.qs.join() + '/' + here.h + here.end;
   const paid = T.tip?.turn === T.turns ? T.tip.m : null, tip = paid && (!here || T.tip.of === spotKey) ? paid : null; // this turn's hint, already paid for
@@ -341,7 +344,7 @@ export function App() {
       <section className={'side you' + ((g.over ? won >= 0 : yours) ? ' on' : '')} aria-label="You"><span className="who">You</span><Count v={a} /><p className="did" key={'y' + (bothOut[0]?.n ?? 0)}><strong>{bothOut[0]?.title}</strong><span>{bothOut[0]?.note}</span></p></section>
       <section className={'side them' + ((g.over ? won <= 0 : !yours) ? ' on' : '')} aria-label="Subzero"><span className="who">Subzero</span><Count v={b} />
         <p className="did" key={'t' + (bothOut[1]?.n ?? 0) + !!them}>{them ? <strong className="busy">{them}{thinking && <em aria-hidden="true"><i /><i /><i /></em>}</strong> : <><strong>{bothOut[1]?.title}</strong><span>{bothOut[1]?.note}</span></>}</p></section>
-      <figure ref={kel} className={'kel' + (thinking ? ' busy' : '')}><div className="face"><img ref={unpack} decoding="sync" src="/still/kelvin-face.webp" alt="Kelvin, the ice fighter who plays for Subzero" width="1200" height="606" draggable="false" /><i /><i /></div>{live && !still && <canvas ref={iceEl} aria-hidden="true" />}</figure>
+      <figure ref={kel} className={'kel' + (thinking ? ' busy' : '')}><div className="face"><img ref={unpack} decoding="sync" fetchPriority="high" src="/still/kelvin-face.webp" alt="Kelvin, the ice fighter who plays for Subzero" width="1200" height="606" draggable="false" /><i /><i /></div>{live && !still && <canvas ref={iceEl} aria-hidden="true" />}</figure>
       {T.log.length ? <div className="played"><ol className="log" aria-label="Words played, newest first">{T.log.slice().reverse().map((x, k) => <li key={T.log.length - k} className={x.p ? 'foe' : ''}><span>{x.p ? 'Subzero' : 'You'}</span><b>{x.w}</b>{x.all && <small>Bingo</small>}<em>{x.s}</em></li>)}</ol><button className="all" onClick={() => setAsk({ kind: 'match' })}>All moves and picture</button></div>
         : <p className="log start">Light squares boost a letter, dark ones the word.</p>}
       <div className="frame"><div className={'board' + (pick ? ' aim' : '')} ref={boardEl} onClick={tapBoard} role="group" aria-label="Board. Type a word, press Enter to put it down, use the arrow keys to move it, and press Enter again to play.">
@@ -367,7 +370,7 @@ export function App() {
           <button disabled={!yours || !canSwap} data-tip={canSwap ? 'Trade tiles for new ones. Uses your turn' : 'Swapping needs 7 tiles in the bag'} onClick={() => { recall(); setSwap(new Set()); }}><Icon d={I.swap} />Swap</button><button data-tip="Skip this turn" disabled={!yours} onClick={() => { recall(); setAsk({ kind: 'pass' }); }}><Icon d={I.pass} />Pass</button></div>
         <div className="acts"><button className={'btn main' + (yours && verdict?.ok ? ' go' : '')} disabled={!yours || !verdict?.ok} onClick={go}>{yours && verdict?.ok ? <>Play<span className="worth">{verdict.move.s}</span></> : 'Play'}</button></div></>}
     </main>
-    {picking && !moved && <Choose ask={(...a) => mind.current.ask(...a)} last={lastList().id} board={() => boardEl.current} grid={() => Array.from({ length: 225 }, (_, q) => <Cell key={q} q={q} l={-1} />)} onDeal={dealt} onLand={() => setPicking('going')} onGone={() => { calm.current = performance.now() + 1700; setPicking(''); }} />}
+    {picking && !moved && <Choose ask={(...a) => mind.current.ask(...a)} last={lastList().id} board={() => boardEl.current} grid={() => Array.from({ length: 225 }, (_, q) => <Cell key={q} q={q} l={-1} />)} onDeal={dealt} onLand={() => setPicking('going')} onGone={() => { calm.current = performance.now() + 1700; setPicking(''); }} onBack={T.turns && !g.over ? () => setPicking('') : undefined} />}
     <p className="sr" role="status">{picking ? '' : g.over ? (won > 0 ? 'You won' : won < 0 ? 'Subzero won' : 'A tie') + `, ${a} to ${b}.` : yours && T.last[1] ? `Subzero: ${T.last[1].title}. Your turn. ${line}` : line}</p>
     {moved && <Sheet title="Playing in another tab" onClose={() => {}}><p>Your game carried on there. Bring it back here whenever you like.</p><div className="row"><button className="btn" onClick={() => location.reload()}>Play here</button></div></Sheet>}
     {ask?.kind === 'blank' && !moved && <Sheet title="Pick a letter" onClose={() => shut(off)}><div className="abc">{Array.from({ length: 26 }, (_, l) => <button key={l} className="tl" onClick={() => { if (ask.run) type(ask.tile, l); else if (ask.q === undefined) addLetter({ l, id: ask.tile.id, own: true, b: true }); else put({ ...ask.tile, l }, ask.q); shut(off); }} style={{ '--i': l }}>{chr(l)}</button>)}</div></Sheet>}

@@ -27,8 +27,8 @@ function Tiles({ at }) {
   return <div className="laid">{is.tiles.map((t) => <i key={t.id} className={t.gone ? 'gone' : t.first ? 'first' : ''} style={{ '--r': t.r, '--c': t.c }}><b>{t.l}<sub>{points(t.l)}</sub></b></i>)}</div>;
 }
 
-/** last: the list to begin on. board: gives the board's element. grid: its empty squares, which this board turns into on its way there. onDeal: lay the match out, unseen. onLand: show it, the ice is covering the board now. onGone: the picker has left. */
-export function Choose({ ask, last, board, grid, onDeal, onLand, onGone }) {
+/** last: the list to begin on. board: gives the board's element. grid: its empty squares, which this board turns into on its way there. onDeal: lay the match out, unseen. onLand: show it, the ice is covering the board now. onGone: the picker has left. onBack: only when there is an unfinished match to go on with. */
+export function Choose({ ask, last, board, grid, onDeal, onLand, onGone, onBack }) {
   const [at, setAt] = useState(() => Math.max(0, LISTS.findIndex((l) => l.id === last))), [text, setText] = useState(''), [got, setGot] = useState({ word: '', marks: 0 }), [bye, setBye] = useState('');
   const picks = useRef([]), plate = useRef(null), field = useRef(null), now = useRef({}), timers = useRef([]); now.current = { at, bye: now.current.bye || bye };
   const [phone, setPhone] = useState(stacked.matches), [kb, setKb] = useState(0);
@@ -46,10 +46,11 @@ export function Choose({ ask, last, board, grid, onDeal, onLand, onGone }) {
     if (a.width) await el.animate([{ transform: 'none' }, { transform: `translate(${b.left - a.left}px, ${b.top - a.top}px) scale(${b.width / a.width})` }], { duration: 660, easing: 'cubic-bezier(.55, 0, .16, 1)', fill: 'forwards' }).finished;
     onLand(); await frames(); el.style.visibility = 'hidden'; /* what lies under it now looks exactly the same */ later(onGone, 700);
   };
+  const back = () => { if (now.current.bye) return; now.current.bye = 'back'; if (still) return onBack(); setBye('back'); onLand(); later(onBack, 420); };
   useEffect(() => { // arrows move along the lists, Enter starts, and any letter goes into the word box
     const f = (e) => { if (document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey || now.current.bye) return; const typing = e.target === field.current, d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
       if (d && !(typing && /Left|Right/.test(e.key))) { e.preventDefault(); const i = (now.current.at + d + LISTS.length) % LISTS.length; pick(i); if (!typing) picks.current[i].focus({ preventScroll: true }); }
-      else if (e.key === 'Enter' && (typing ? !phone : !e.target.closest?.('button, a') || e.target.role === 'radio')) { e.preventDefault(); start(); } else if (e.key === 'Enter' && typing) field.current.blur(); else if (e.key === 'Escape') { if (typing) setText(''); } else if (!typing && /^[a-z]$/i.test(e.key)) field.current.focus({ preventScroll: true }); };
+      else if (e.key === 'Enter' && (typing ? !phone : !e.target.closest?.('button, a') || e.target.role === 'radio')) { e.preventDefault(); start(); } else if (e.key === 'Enter' && typing) field.current.blur(); else if (e.key === 'Escape') { if (typing && field.current.value) setText(''); else if (onBack) back(); } else if (!typing && /^[a-z]$/i.test(e.key)) field.current.focus({ preventScroll: true }); };
     addEventListener('keydown', f); return () => removeEventListener('keydown', f);
   });
   const says = text.length === 1 ? 'Keep typing to check a word.' : !text ? (phone ? list.says : 'Subzero plays by the same list.') : !known ? 'Checking every list.' : on.length === LISTS.length ? `${text} counts on every list.` : on.length ? `${text} counts on ${on.length} of ${LISTS.length} lists.` : `${text} isn’t on any list.`;
@@ -59,7 +60,7 @@ export function Choose({ ask, last, board, grid, onDeal, onLand, onGone }) {
       {LISTS.map((l, i) => <button key={l.id} ref={(e) => { picks.current[i] = e; }} className={'list' + (i === at ? ' on' : '')} role="radio" aria-checked={i === at} tabIndex={i === at ? 0 : -1} aria-label={`${l.name}, ${l.size.toLocaleString('en')} words. ${l.says}${known ? (counts(l) ? ` ${text} counts.` : ` ${text} doesn’t count.`) : ''}`} onClick={() => pick(i)}>
         <span className="dot"><Tick /></span><span className="name">{l.name}</span><span className="says">{l.says}</span>
         {known ? <span className={'size ' + (counts(l) ? 'yes' : 'no')} key={text}><svg viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d={counts(l) ? 'M4.500 12.500l5 5 10-11' : 'M7 7l10 10M17 7 7 17'} /></svg>{counts(l) ? 'Counts' : 'Not in it'}</span> : <span className="size">{l.size.toLocaleString('en')}</span>}</button>)}</div>
-    <div className="begin"><button className="btn main" onClick={start}>Start the match</button></div>
+    <div className="begin">{onBack && <button className="btn quiet" onClick={back}>Continue</button>}<button className="btn main" onClick={start}>Start the match</button></div>
     <div className="stand" aria-hidden="true"><div className={'plate' + (known ? (counts(list) ? ' yes' : ' no') : '') + (trying ? ' hush' : '')} ref={plate}><div className="cells">{CELLS.map((k, i) => <u key={i} className={k} />)}</div>{bye === 'go' && <div className="real">{grid()}</div>}<Frost /><Tiles at={at} />
       {trying && <div className="said" style={{ '--n': Math.max(5, text.length) }}>{[...text].map((c, i) => <b key={i + c} style={{ '--i': i }}>{c}{text.length < 9 && <sub>{points(c)}</sub>}</b>)}</div>}</div></div>
     <label className="try"><svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.500 17.500a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM15.600 15.600 20.500 20.500" /></svg><input ref={field} value={text} maxLength={15} placeholder="Check a word, like JA" aria-label="Check a word to see which lists have it" autoComplete="off" autoCorrect="off" autoCapitalize="characters" spellCheck="false" enterKeyHint="done" onChange={(e) => setText(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))} />{text && <button aria-label="Clear" onClick={(e) => { e.preventDefault(); setText(''); field.current.focus(); }}><svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17" /></svg></button>}</label>
