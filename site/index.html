@@ -4,7 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Subzero, the word game AI that taught itself to win</title>
-  <meta name="description" content="Subzero is a word game AI by Onyerikam Godwin. It was given a dictionary and the rules, and worked out the rest by playing itself.">
+  <meta name="description" content="Subzero is a word game AI by Onyerikam Godwin. It was given a dictionary and the rules, and worked out the rest by playing itself. Play it free in your browser.">
+  <link rel="canonical" href="%SITE%/">
+  <meta property="og:type" content="website"><meta property="og:site_name" content="Subzero"><meta property="og:url" content="%SITE%/">
+  <meta property="og:title" content="Subzero, the word game AI that taught itself to win"><meta property="og:description" content="Subzero is a word game AI by Onyerikam Godwin. It was given a dictionary and the rules, and worked out the rest by playing itself. Play it free in your browser.">
+  <meta property="og:image" content="%SITE%/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Kelvin, the ice fighter who plays for Subzero">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"%SITE%/#site","name":"Subzero","alternateName":["Subzero AI","Subzero word game"],"url":"%SITE%/","inLanguage":"en","creator":{"@id":"%SITE%/#godwin"}},{"@type":"Person","@id":"%SITE%/#godwin","name":"Onyerikam Godwin","url":"%SITE%/#maker","sameAs":["https://github.com/WebEssentz","https://x.com/avurnaai"]}]}</script>
   <meta name="theme-color" content="#1560b8">
   <script>try { const s = localStorage.getItem('sky'); document.documentElement.dataset.sky = s || (matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day'); } catch { document.documentElement.dataset.sky = 'day'; }</script>
   <style>
@@ -29,8 +36,8 @@
   <script>setTimeout(() => document.documentElement.classList.add('pen'), 900)</script><div id="splash" aria-hidden="true"><svg viewBox="14 10 80 82" aria-hidden="true"><path pathLength="1" d="M61.5 29.5C57.5 21.5 48.5 18 40 18.5 29.5 19.2 22.5 25 22.5 33 22.5 51.5 60.5 43.5 60.5 61 60.5 70 52 75.5 41.5 75.5 32 75.5 24.5 71.5 21 63.5"/><path class="o" pathLength="1" d="M79 67.8a7.2 9.2 0 1 0 .01 0z"/></svg></div>
   <header id="nav">
     <a class="brand" href="#top" aria-label="Subzero, back to top"><span class="glyph"><svg viewBox="14 10 80 82" aria-hidden="true"><path pathLength="1" d="M61.5 29.5C57.5 21.5 48.5 18 40 18.5 29.5 19.2 22.5 25 22.5 33 22.5 51.5 60.5 43.5 60.5 61 60.5 70 52 75.5 41.5 75.5 32 75.5 24.5 71.5 21 63.5"/><ellipse cx="79" cy="77" rx="7.2" ry="9.2"/></svg></span><span class="word">Subzero</span></a>
-    <nav id="links" aria-label="Main"><i class="slide" aria-hidden="true"></i><a href="#match">The match</a><a href="#learned">How it learned</a><a href="#mind">Its mind</a><a href="#kelvin">Kelvin</a><a href="#maker">Who made it</a></nav>
-    <div class="end"><a class="btn" href="/play/">Play Subzero</a><button class="menu" aria-expanded="false" aria-controls="links" aria-label="Menu"><i></i><i></i></button></div>
+    <nav id="links" aria-label="Main"><i class="slide" aria-hidden="true"></i><a href="#match">The match</a><a href="#learned">How it learned</a><a href="#mind">Its mind</a><a href="#kelvin">Kelvin</a><a href="#maker">Who made it</a><button class="sky-row" role="switch" aria-checked="false">Dark mode<i aria-hidden="true"></i></button></nav>
+    <div class="end"><button class="sky" role="switch" aria-checked="false" aria-label="Dark mode"><i><img src="/src/art/sun-small.webp" alt=""></i><img src="/src/art/moon-small.webp" alt=""></button><a class="btn" href="/play/">Play Subzero</a><button class="menu" aria-expanded="false" aria-controls="links" aria-label="Menu"><i></i><i></i></button></div>
     <canvas class="rime" aria-hidden="true"></canvas><canvas class="rime" aria-hidden="true"></canvas>
   </header>
   <main id="top">
@@ -49,7 +56,7 @@
       <div class="hole win">
         <div class="copy" data-p="0"><span class="who">First copy</span><b class="pts">0</b><p class="did"><strong></strong><span></span></p><div class="hand" aria-hidden="true"></div></div><div class="a-board"><div class="board" role="img" aria-label="Board replaying a recorded match"></div></div><div class="copy" data-p="1"><span class="who">Second copy</span><b class="pts">0</b><p class="did"><strong></strong><span></span></p><div class="hand" aria-hidden="true"></div></div>
       </div>
-      <div class="ctl"><button class="pp" aria-label="Pause the match"><svg viewBox="0 0 24 24"><path class="pa" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="pl" d="M8 4.500v15l12-7.500z"/></svg></button><div class="seek"><i></i><input type="range" min="0" max="26" value="0" step="1" aria-label="Turn"></div><span class="tn">0 / 26</span></div>
+      <div class="ctl"><button class="pp" aria-label="Pause the match" data-side="wide" data-tip="Pause the match"><svg viewBox="0 0 24 24"><path class="pa" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="pl" d="M8 4.500v15l12-7.500z"/></svg></button><div class="seek"><i></i><input type="range" min="0" max="26" value="0" step="1" aria-label="Turn"></div><span class="tn">0 / 26</span></div>
     </section>
 
     <section class="learned sheet holed" id="learned">
@@ -87,7 +94,7 @@
     <footer class="sheet"><i class="eve"></i><canvas class="stars" aria-hidden="true"></canvas>
       <div class="cols">
         <a class="by" href="#maker"><img src="/godwin.webp" width="640" height="640" alt="" decoding="async"><span class="who-by"><span>Trained and built by</span><b>Onyerikam Godwin</b></span></a>
-        <aside class="heaven"><i class="dawn"></i><button class="dusk" role="switch" aria-checked="false" aria-label="Dark mode"><canvas class="sun" aria-hidden="true"></canvas><canvas class="moon" aria-hidden="true"></canvas></button><em class="pull" aria-hidden="true"><b>Pull down for <span>dark mode</span></b><b>Pull down for <span>light mode</span></b></em></aside>
+        <aside class="heaven"><i class="dawn"></i><button class="dusk" role="switch" aria-checked="false" aria-label="Dark mode"><img class="sun" src="/src/art/sun.webp" alt="" draggable="false" decoding="async"><img class="moon" src="/src/art/moon.webp" alt="" draggable="false" decoding="async"></button><em class="pull" aria-hidden="true"><b>Pull down for <span>dark mode</span></b><b>Pull down for <span>light mode</span></b></em></aside>
         <div><span>The project</span><a href="https://github.com/WebEssentz/Subzero">Source code</a><a href="https://github.com/WebEssentz">More of my work</a><a href="#maker">Who made it</a></div>
         <div><span>Say hello</span><a href="mailto:spezon9@gmail.com">Email</a><a href="https://x.com/avurnaai" aria-label="Follow on X">Follow on <svg class="xl" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a><a href="https://github.com/WebEssentz">GitHub</a></div>
       </div>

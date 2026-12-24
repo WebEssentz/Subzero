@@ -1,5 +1,5 @@
 import { load, think, getLex } from '../brain/worker.js';
-import { Game, judge } from '../brain/rules.js';
+import { Game, browse, fits, judge } from '../brain/rules.js';
 const { dir, size } = __BRAIN__, total = Object.values(size).reduce((a, b) => a + b, 0), got = {};
 let last = -1; const tell = () => { const k = Math.floor((Object.values(got).reduce((a, b) => a + b, 0) / total) * 100); if (k !== last) postMessage({ type: 'progress', k: (last = k) }); };
 // downloaded once, then kept on this device until a new model ships
@@ -15,6 +15,8 @@ const start = () => (up ||= load({ get, threads: self.crossOriginIsolated ? Math
 const jobs = {
   load: start,
   judge: async ({ board, blanks, tiles }) => { await wordsIn; return judge(board, blanks, tiles, getLex()); },
+  fit: async ({ board, blanks, rack, word }) => { await wordsIn; return fits(board, blanks, rack, word, getLex()); },
+  words: async ({ start, set }) => { await wordsIn; const lex = getLex(); return start ? browse(lex, { start, max: 240 }) : browse(lex, set === 'two' ? { length: 2 } : set === 'three' ? { length: 3, test: (w) => w.length === 3 } : { test: (w) => /Q(?!U)/.test(w) }); },
   think: async (d) => { await start(); const g = Object.assign(Object.create(Game.prototype), d, { rnd: Math.random, over: false }); // Subzero is told how many tiles you hold, never which. With the bag empty it can work them out, like anyone counting tiles
     if (!g.bag.length) g.racks[1 - g.current] = g.unseen().flatMap((n, t) => Array(n).fill(t)); const { mode, move } = await think(g, { onLook: (looks) => postMessage({ type: 'look', looks }) }); return { mode, move }; },
 };

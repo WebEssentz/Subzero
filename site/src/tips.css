@@ -1,0 +1,4 @@
+.hinted { position: fixed; z-index: 60; left: 0; top: 0; max-width: min(260px, calc(100vw - 20px)); width: max-content; padding: 8px 13px 9px; border-radius: 12px; font-size: 14.5px; font-weight: 500; line-height: 1.3; letter-spacing: -.005em; text-align: center; text-wrap: balance; color: #eef6ff; background: linear-gradient(165deg, #1f63d2, #0b3a94); box-shadow: inset 0 0 0 1px #bfe2ff59, inset 0 1px 0 #ffffff66, 0 10px 24px -8px #04154a99; pointer-events: none; opacity: 0; transform: translateY(var(--from, -4px)); transition: opacity .14s, transform .2s cubic-bezier(.2, .8, .2, 1); }
+.hinted.on { opacity: 1; transform: none; }
+[data-sky=night] .hinted { color: #04204f; background: linear-gradient(165deg, #fff, #cfe6ff); box-shadow: inset 0 1px 0 #fff, 0 10px 24px -8px #000a30cc; }
+@media (prefers-reduced-motion: reduce) { .hinted { transform: none; transition: none; } }

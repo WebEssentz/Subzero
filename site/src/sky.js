@@ -7,10 +7,10 @@ function apply(v) { if (v === isNight()) return; root.dataset.sky = v ? 'night' 
 const paintBar = () => { const m = document.querySelector('meta[name="theme-color"]'); m.dataset.day ||= m.content; m.content = isNight() ? '#050f45' : m.dataset.day; };
 let busy = false;
 export const turning = () => busy;
-// one soft fade of the whole page, nothing else. The browser fades two still pictures, so it stays smooth on slow phones
+// one soft fade of the whole page on a computer. A phone has to photograph the whole page first, which is the lag you feel, so there it changes at once
 export function setNight(v) {
   if (v === isNight() || busy) return; try { localStorage.setItem(KEY, v ? 'night' : 'day'); } catch {}
-  if (!document.startViewTransition || calm.matches || document.hidden) return apply(v);
+  if (!document.startViewTransition || calm.matches || document.hidden || matchMedia('(pointer: coarse)').matches) return apply(v);
   busy = true; const t = document.startViewTransition(() => apply(v)); t.ready.catch(() => {}); t.finished.finally(() => { busy = false; });
 }
 device.addEventListener('change', (e) => saved() || apply(e.matches));

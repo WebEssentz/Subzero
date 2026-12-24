@@ -3,14 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Play Subzero</title>
-  <meta name="description" content="Play a full game against Subzero, a word game AI by Onyerikam Godwin. Free, in your browser.">
+  <title>Play Subzero, a free word game against an AI</title>
+  <meta name="description" content="Play a full word game against Subzero, an AI by Onyerikam Godwin that learned by playing itself. Free in your browser, on a computer or a phone.">
+  <link rel="canonical" href="%SITE%/play/">
+  <meta property="og:type" content="website"><meta property="og:site_name" content="Subzero"><meta property="og:url" content="%SITE%/play/">
+  <meta property="og:title" content="Play Subzero, a free word game against an AI"><meta property="og:description" content="Play a full word game against Subzero, an AI by Onyerikam Godwin that learned by playing itself. Free in your browser, on a computer or a phone.">
+  <meta property="og:image" content="%SITE%/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Kelvin, the ice fighter who plays for Subzero">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["VideoGame","WebApplication"],"name":"Subzero","alternateName":"Subzero word game","url":"%SITE%/play/","image":"%SITE%/share.jpg","description":"Play a full word game against Subzero, an AI by Onyerikam Godwin that learned by playing itself. Free in your browser, on a computer or a phone.","applicationCategory":"GameApplication","genre":"Word game","gamePlatform":"Web browser","operatingSystem":"Any","playMode":"SinglePlayer","inLanguage":"en","isAccessibleForFree":true,"offers":{"@type":"Offer","price":0,"priceCurrency":"USD"},"author":{"@id":"%SITE%/#godwin"}},{"@type":"Person","@id":"%SITE%/#godwin","name":"Onyerikam Godwin","url":"%SITE%/#maker","sameAs":["https://github.com/WebEssentz","https://x.com/avurnaai"]}]}</script>
   <meta name="theme-color" content="#b5d9fc">
   <script>try { const s = localStorage.getItem('sky'); document.documentElement.dataset.sky = s || (matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day'); } catch { document.documentElement.dataset.sky = 'day'; }</script>
-  <style>html { background: #b5d9fc; } body { margin: 0; color: #071a3d; } #sky { position: fixed; inset: 0; background: linear-gradient(#a3d0fb, #d9ecff 58%, #f4faff); } [data-sky=night] { background: #061551; } [data-sky=night] #sky { background: radial-gradient(70% 38% at 8% 12%, #17a8a359, #17a8a300), radial-gradient(60% 44% at 98% 30%, #6a4fe066, #6a4fe000), linear-gradient(#040d3f, #0a2482 62%, #0f3aa8); }</style>
+  <style>html { background: #b5d9fc; } body { margin: 0; color: #071a3d; } #sky { position: fixed; inset: 0; background: linear-gradient(#a3d0fb, #d9ecff 58%, #f4faff); } [data-sky=night] { background: #061551; } [data-sky=night] #sky { background: radial-gradient(70% 38% at 8% 12%, #17a8a359, #17a8a300), radial-gradient(60% 44% at 98% 30%, #6a4fe066, #6a4fe000), linear-gradient(#040d3f, #0a2482 62%, #0f3aa8); }
+    #splash { position: fixed; z-index: 20; left: 50%; top: 50%; width: 108px; margin: -56px 0 0 -54px; pointer-events: none; color: #071a3d; } [data-sky=night] #splash { color: #fff; } #splash svg { display: block; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 10.5; }
+    /* one pen: the S, then the 0, exactly as on the homepage */ #splash path { stroke-dasharray: 1 3; stroke-dashoffset: 1.12; } .pen #splash path { animation: draw .6s .04s cubic-bezier(.4,0,.3,1) forwards; } #splash .o { stroke-width: 5.6; stroke-dashoffset: 1.2; } .pen #splash .o { animation: draw .36s .56s cubic-bezier(.3,0,.4,1) forwards; } @keyframes draw { to { stroke-dashoffset: 0; } }
+    #app { opacity: 0; } .go #app { opacity: 1; transition: opacity .5s ease; } @media (prefers-reduced-motion: reduce) { #splash { display: none; } }
+  </style>
   <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-wdth-normal.woff2">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3">
   <link rel="stylesheet" href="/src/play/play.css">
 </head>
-<body><div id="sky" aria-hidden="true"></div><div id="app"></div><noscript><p style="position:relative;padding:40px;font:18px system-ui">The game needs JavaScript turned on.</p></noscript><script type="module" src="/src/play/main.jsx"></script></body>
+<body><div id="sky" aria-hidden="true"></div><div id="app"><h1>Play Subzero, a free word game against an AI</h1><p>Spell words on a 15 by 15 board and try to beat Subzero, an AI that was given a dictionary and the rules and worked out the rest by playing itself. Type a word, or tap your tiles, and the board lights up everywhere it fits. Use all seven tiles at once for 50 extra points.</p><p><a href="/">How Subzero learned to win</a></p></div><div id="splash" aria-hidden="true"><svg viewBox="14 10 80 82"><path pathLength="1" d="M61.5 29.5C57.5 21.5 48.5 18 40 18.5 29.5 19.2 22.5 25 22.5 33 22.5 51.5 60.5 43.5 60.5 61 60.5 70 52 75.5 41.5 75.5 32 75.5 24.5 71.5 21 63.5"/><path class="o" pathLength="1" d="M79 67.8a7.2 9.2 0 1 0 .01 0z"/></svg></div><noscript><p style="position:relative;padding:40px;font:18px system-ui">The game needs JavaScript turned on.</p></noscript><script type="module" src="/src/play/main.jsx"></script></body>
 </html>

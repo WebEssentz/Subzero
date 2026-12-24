@@ -1,18 +1,22 @@
 import { chill, growOn, rim, round } from '../crystals.js';
-import { moon, sun } from '../moon.js';
+import { Match } from './Match.jsx';
+import { Words } from './Words.jsx';
+import moonArt from '../art/moon-small.webp';
+import sunArt from '../art/sun-small.webp';
 import { isNight, onSky, setNight } from '../sky.js';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BONUS, VAL, chr, ord } from '../brain/rules.js';
-import { BLANK, deal, outThere, play, restore, save } from './table.js';
+import { COOL, HINTS, spend, BLANK, deal, outThere, play, restore, save } from './table.js';
 import { createMind } from './mind.js';
 import * as snd from './sound.js';
+import '../tips.js';
 
 const KIND = ['', 'dl', 't3', 'dw', 'tw'], MARK = ['', '2L', '3L', '2W', '3W'], SAY = ['', ', double letter', ', triple letter', ', double word', ', triple word'];
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches, touch = matchMedia('(pointer: coarse)').matches;
 const Face = ({ l, blank }) => <>{l === BLANK ? '' : chr(l)}{!blank && l !== BLANK && <i>{VAL[l]}</i>}</>;
 
-const Cell = memo(function Cell({ q, l, blank, flip, mine, fresh, at, across, n, tid }) {
-  return <div className={'cell ' + KIND[BONUS[q]] + (at ? ' at' + (across ? '' : ' down') : '')} data-q={q}>
+const Cell = memo(function Cell({ q, l, blank, flip, mine, fresh, at, across, n, tid, fit, read }) {
+  return <div className={'cell ' + KIND[BONUS[q]] + (at ? ' at' + (across ? '' : ' down') : '') + (fit ? ' fit' : '') + (read ? ' read' : '')} data-q={q}>
     {l < 0 ? (q === 112 ? <svg className="mid" viewBox="0 0 24 24"><path d="M12 2.6l2.9 5.900 6.500.950-4.700 4.600 1.100 6.450L12 17.450 6.200 20.500l1.100-6.450-4.700-4.600 6.500-.950z" /></svg> : BONUS[q] ? <span>{MARK[BONUS[q]]}</span> : null)
       : <div className={'tl' + (mine ? ' mine' + (flip ? ' flip' : '') : fresh ? ' fresh ' + fresh : '') + (blank ? ' bl' : '')} data-tid={tid} style={flip ? { '--i': flip - 1 } : fresh ? { '--i': n } : undefined}><Face l={l} blank={blank} /></div>}
   </div>;
@@ -20,8 +24,8 @@ const Cell = memo(function Cell({ q, l, blank, flip, mine, fresh, at, across, n,
 
 const cold = (e) => { if (e && !e.classList.contains('chills')) chill(e, { r: 13, still, box: (q) => [-11, q.offsetHeight / 2 - 21, q.offsetWidth + 24, 42] }); }; // the name freezes over under the pointer
 function Sky() { // the same sun and moon as the footer of the homepage
-  const disc = useRef(null), day = useRef(null), [night, setN] = useState(isNight); useEffect(() => { moon(disc.current, 72); sun(day.current, 72); return onSky(setN); }, []);
-  return <button className="sky" role="switch" aria-checked={night} aria-label="Dark mode" title={night ? 'Light mode' : 'Dark mode'} onClick={() => setNight(!isNight())}><i><canvas ref={day} aria-hidden="true" /></i><canvas ref={disc} aria-hidden="true" /></button>;
+  const [night, setN] = useState(isNight); useEffect(() => onSky(setN), []);
+  return <button className="sky" role="switch" aria-checked={night} aria-label="Dark mode" data-side="wide" data-tip={night ? 'Switch to light mode' : 'Switch to dark mode'} data-now={night ? 'Dark mode' : 'Light mode'} onClick={() => setNight(!isNight())}><i><img src={sunArt} alt="" /></i><img src={moonArt} alt="" /></button>;
 }
 
 function Looks({ looks }) { // the squares Subzero is really weighing, one play after another
@@ -69,15 +73,17 @@ const Bit = ({ l, i, on, at }) => <div className={'tl' + (on ? ' new' : '')} sty
 // The rules in four pictures, made of the same tiles and squares as the game
 // On a phone they become one big card at a time: swipe, or press Next
 const small = matchMedia('(max-width: 559px)');
-const Rules = ({ touch, onClose }) => {
+const Rules = ({ touch, onClose, onWords }) => {
   const [at, setAt] = useState(0), [one, setOne] = useState(small.matches), row = useRef(null); useEffect(() => { const f = () => setOne(small.matches); small.addEventListener('change', f); return () => small.removeEventListener('change', f); }, []);
-  const seen = () => { const e = row.current; if (one) setAt(Math.round(e.scrollLeft / e.clientWidth)); }, next = () => (one && at < 3 ? row.current.scrollTo({ left: (at + 1) * row.current.clientWidth, behavior: still ? 'auto' : 'smooth' }) : onClose()), on = (i) => (!one || at === i ? 'on' : '');
+  const seen = () => { const e = row.current; if (one) setAt(Math.round(e.scrollLeft / e.clientWidth)); }, next = () => (one && at < 5 ? row.current.scrollTo({ left: (at + 1) * row.current.clientWidth, behavior: still ? 'auto' : 'smooth' }) : onClose()), on = (i) => (!one || at === i ? 'on' : '');
   return <Sheet title="How to play" className="wide guide" onClose={onClose}><div className="rules" ref={row} onScroll={seen}>
-  <div className={on(0)}><div className="show cross" aria-hidden="true">{[2, 14, 11, 3].map((l, i) => <Bit key={i} l={l} i={i} at={`2 / ${i + 1}`} />)}<Bit l={8} i={6} on at="1 / 4" /><Bit l={14} i={8} on at="3 / 4" /></div><p><b>Join the board</b>{touch ? 'Drag tiles up, or tap one and then a square.' : 'Drag tiles, or click a square and type.'}</p></div>
-  <div className={on(1)}><div className="show bonus" aria-hidden="true">{[['dl', '2L'], ['t3', '3L'], ['dw', '2W'], ['tw', '3W']].map(([k, t]) => <div key={k} className={'cell ' + k}><span>{t}</span></div>)}</div><p><b>Hit the bonuses</b>L boosts one letter. W boosts the whole word.</p></div>
-  <div className={on(2)}><div className="show seven" aria-hidden="true">{[5, 17, 14, 18, 19, 4, 3].map((l, i) => <Bit key={i} l={l} i={i + 3} />)}</div><p><b>Use all seven</b>You get 50 extra points.</p></div>
-  <div className={on(3)}><div className="show turn" aria-hidden="true"><Bit l={BLANK} i={5} /><Icon d="M4 12h16M14 6l6 6-6 6" /><div className="tl bl" style={{ '--i': 9 }}>S</div></div><p><b>Save your blanks</b>A blank is any letter, worth zero.</p></div>
-</div>{one && <div className="steps" aria-hidden="true">{[0, 1, 2, 3].map((i) => <i key={i} className={i === at ? 'on' : ''} />)}</div>}<div className="row"><button className="btn" onClick={next}>{one && at < 3 ? 'Next' : 'Got it'}</button></div></Sheet>;
+  <div className={on(0)}><div className="show lay" aria-hidden="true">{[8, 2, 4].map((l, i) => <div key={i} className="cell"><Bit l={l} i={i * 3} on /></div>)}</div><p><b>Just spell it</b>{touch ? 'Tap your tiles in order. The board lights up everywhere your word fits, so tap a spot.' : 'Type your word and the board lights up everywhere it fits. Enter puts it down, the arrows move it.'}</p></div>
+  <div className={on(1)}><div className="show cross" aria-hidden="true">{[2, 14, 11, 3].map((l, i) => <Bit key={i} l={l} i={i} at={`2 / ${i + 1}`} />)}<Bit l={8} i={6} on at="1 / 4" /><Bit l={14} i={8} on at="3 / 4" /></div><p><b>Join the board</b>Every word has to touch one that’s already there. You can drag tiles too.</p></div>
+  <div className={on(2)}><div className="show bonus" aria-hidden="true">{[['dl', '2L'], ['t3', '3L'], ['dw', '2W'], ['tw', '3W']].map(([k, t]) => <div key={k} className={'cell ' + k}><span>{t}</span></div>)}</div><p><b>Hit the bonuses</b>L boosts one letter. W boosts the whole word.</p></div>
+  <div className={on(3)}><div className="show seven" aria-hidden="true">{[5, 17, 14, 18, 19, 4, 3].map((l, i) => <Bit key={i} l={l} i={i + 3} />)}</div><p><b>Use all seven</b>You get 50 extra points.</p></div>
+  <div className={on(4)}><div className="show turn" aria-hidden="true"><Bit l={BLANK} i={5} /><Icon d="M4 12h16M14 6l6 6-6 6" /><div className="tl bl" style={{ '--i': 9 }}>S</div></div><p><b>Save your blanks</b>A blank is any letter, worth zero.</p></div>
+  <div className={on(5)}><div className="show check" aria-hidden="true"><Bit l={9} i={3} /><Bit l={14} i={4} /><Icon d="M4.500 12.500l5 5 10-11" /><Bit l={9} i={7} /><Bit l={0} i={8} /><Icon d="M6 6l12 12M18 6 6 18" /></div><p><b>Check a word</b>JO counts, JA doesn’t. <button className="open" onClick={onWords}>Open the word list</button></p></div>
+</div>{one && <div className="steps" aria-hidden="true">{[0, 1, 2, 3, 4, 5].map((i) => <i key={i} className={i === at ? 'on' : ''} />)}</div>}<div className="row"><button className="btn" onClick={next}>{one && at < 5 ? 'Next' : 'Got it'}</button></div></Sheet>;
 };
 function Sheet({ title, onClose, children, wide, top, className = '', ice = TWO, onPointerMove, onPointerLeave }) {
   const ref = useRef(null), away = useRef(false); useEffect(() => { const d = ref.current; d.showModal(); return () => d.close(); }, []);
@@ -101,31 +107,48 @@ const Leave = ({ g, thinking, onStay, onLeave }) => {
     <p>{thinking ? 'Subzero is still thinking.' : g.bag.length ? `${d ? (d > 0 ? `You’re ${d} ahead` : `You’re ${-d} behind`) : 'It’s level'}, with ${g.bag.length} ${g.bag.length > 1 ? 'tiles' : 'tile'} left to draw.` : 'The bag is empty. You’re nearly done.'}</p>
     <div className="row"><button className="btn" onPointerEnter={() => setMood((m) => m || 'stir')} onPointerLeave={() => setMood((m) => (m === 'stir' ? '' : m))} onClick={leave}>New game</button><button className="btn soft" onClick={stay}>Keep playing</button></div></Sheet>;
 };
+// Counts down by itself, so the board is not redrawn every second
+function HintButton({ T, again, off, onClick }) {
+  const read = () => Math.max(0, Math.ceil((T.until - Date.now()) / 1000)), [, tick] = useState(0), s = read(), left = HINTS - T.hints, wait = s > 0 && left > 0 && (!again || off);
+  useEffect(() => { if (!read()) return; const id = setInterval(() => { tick((n) => n + 1); if (!read()) clearInterval(id); }, 250); return () => clearInterval(id); }, [T.until]);
+  const says = again ? 'Show this hint again' : !left ? `You’ve used all ${HINTS} hints` : wait ? `Next hint in ${s} ${s > 1 ? 'seconds' : 'second'}` : `Show the best word. ${left} left`;
+  return <button className="hint" disabled={off || (!again && (!left || s > 0))} data-tip={says} aria-label={says} onClick={onClick}>{wait && <i key={T.until} aria-hidden="true" style={{ animationDuration: COOL + 'ms', animationDelay: T.until - COOL - Date.now() + 'ms' }} />}<Icon d={I.hint} /><span>{wait ? `${s}s` : <>Hint{!again && <b>{left}</b>}</>}</span></button>;
+}
 const Icon = ({ d }) => <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
-const I = { hint: 'M9.500 18.500h5M10.500 21.500h3M8.700 15.300A6.500 6.500 0 1 1 15.300 15.300c-.500.400-.800 1-.800 1.600h-5c0-.600-.300-1.200-.800-1.600z', help: 'M9 9.300a3 3 0 1 1 4.300 2.700c-.900.450-1.300 1-1.300 2v.300M12 17.400v.100M12 21.500a9.500 9.500 0 1 0 0-19 9.500 9.500 0 0 0 0 19z', plus: 'M12 5v14M5 12h14', on: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11', off: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5m0-5-5 5', mix: 'M4 7h3.500c5 0 5 10 10 10H20m-3-3 3 3-3 3M4 17h3.500c1.700 0 2.800-1.100 3.700-2.600M20 7h-2.500c-1.700 0-2.800 1.100-3.700 2.600M17 4l3 3-3 3', back: 'M12 4v11m-4.500-4.500L12 15l4.500-4.500M5 20h14', swap: 'M7 4 3.500 7.500 7 11M3.500 7.500H17M17 13l3.500 3.500L17 20m3.500-3.500H7', pass: 'M6 5l8 7-8 7M18 5v14' };
+const I = { book: 'M12 6.500C10 5 7 4.500 3.500 4.700v13.600c3.500-.200 6.500.300 8.500 1.800 2-1.500 5-2 8.500-1.800V4.700C17 4.500 14 5 12 6.500zM12 6.500v13.600', hint: 'M9.500 18.500h5M10.500 21.500h3M8.700 15.300A6.500 6.500 0 1 1 15.300 15.300c-.500.400-.800 1-.800 1.600h-5c0-.600-.300-1.200-.800-1.600z', help: 'M9 9.300a3 3 0 1 1 4.300 2.700c-.900.450-1.300 1-1.300 2v.300M12 17.400v.100M12 21.500a9.500 9.500 0 1 0 0-19 9.500 9.500 0 0 0 0 19z', plus: 'M12 5v14M5 12h14', on: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11', off: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5m0-5-5 5', mix: 'M4 7h3.500c5 0 5 10 10 10H20m-3-3 3 3-3 3M4 17h3.500c1.700 0 2.800-1.100 3.700-2.600M20 7h-2.500c-1.700 0-2.800 1.100-3.700 2.600M17 4l3 3-3 3', back: 'M12 4v11m-4.500-4.500L12 15l4.500-4.500M5 20h14', swap: 'M7 4 3.500 7.500 7 11M3.500 7.500H17M17 13l3.500 3.500L17 20m3.500-3.500H7', pass: 'M6 5l8 7-8 7M18 5v14' };
 
+// One game, one tab: the newest tab has it, so a second one can't be used to take moves back or get extra hints
+function useElsewhere() {
+  const [moved, setMoved] = useState(false);
+  useEffect(() => { if (!window.BroadcastChannel) return; const c = new BroadcastChannel('subzero-game'), me = Math.random(); c.onmessage = (e) => { if (e.data !== me) setMoved(true); }; c.postMessage(me); return () => c.close(); }, []);
+  return moved;
+}
 export function App() {
-  const [T, setT] = useState(() => restore() || deal(0)), { g } = T;
+  const [T, setT] = useState(() => restore() || deal(0)), { g } = T, moved = useElsewhere();
   const [down, setDown] = useState([]); // your tiles on the board, not played yet: { id, t, q, l }
   const [cur, setCur] = useState(null), [pick, setPick] = useState(null), [swap, setSwap] = useState(null), [ask, setAsk] = useState(null), [verdict, setVerdict] = useState(null);
   const [ready, setReady] = useState({ k: 0, up: false, bad: '' }), [thinking, setThinking] = useState(false), [seenEnd, setSeenEnd] = useState(false), [showEnd, setShowEnd] = useState(false), [looks, setLooks] = useState(null), [miss, setMiss] = useState(''), [hint, setHint] = useState(null), [sound, setSoundOn] = useState(snd.soundOn);
   const mind = useRef(null), boardEl = useRef(null), rackEl = useRef(null), drag = useRef(null), now = useRef({});
+  // The word you are spelling: letters typed, or tapped on your rack and on the board. spots.of says which spelling the places belong to; at is the one it lies on now
+  const [spell, setSpell_] = useState([]), [places, setPlaces] = useState({ of: null, known: false, fits: [], at: -1 }), layWord = useRef(false);
+  const setSpell = (w) => { now.current.spell = w; layWord.current = false; setSpell_(w); };
   const yours = g.current === 0 && !g.over;
-  now.current = { T, down, cur, pick, swap, ask, verdict, yours, thinking };
+  now.current = { T, down, cur, pick, swap, ask, verdict, yours, thinking, spell, places };
 
   const wake = useCallback(() => { mind.current?.stop(); const m = (mind.current = createMind((k) => setReady((r) => ({ ...r, k })), setLooks)); setReady({ k: 0, up: false, bad: '' }); m.ask('load').then((r) => { if (mind.current === m) setReady({ k: 100, up: true, bad: '', ...r }); }, () => { if (mind.current === m) setReady({ k: 0, up: false, bad: 'Subzero didn’t load.' }); }); }, []);
   useEffect(() => { wake(); return () => mind.current?.stop(); }, [wake]);
-  useEffect(() => save(T), [T]);
+  useEffect(() => { if (!moved) save(T); }, [T]);
+  useEffect(() => { if (moved) mind.current?.stop(); }, [moved]);
   const low = g.bag.length < 8; useEffect(() => { if (low) new Image().src = '/still/frost-sheet.webp'; }, [low]); // ready before the last word
   useEffect(() => { if (!g.over) { setShowEnd(false); return; } const id = setTimeout(() => setShowEnd(true), g.scores[1] > g.scores[0] && !still ? 2700 : 1700); return () => clearTimeout(id); }, [g.over]); // let the last word land first
 
   // Subzero's turn
   useEffect(() => {
-    if (g.over || g.current !== 1 || !ready.up) return; let gone = false; setThinking(true); setLooks(null); const t0 = performance.now();
+    if (g.over || g.current !== 1 || !ready.up || moved) return; let gone = false; setThinking(true); setLooks(null); const t0 = performance.now();
     const { board, blanks, scores, current, turn, passes, passed } = g, d = { board, blanks, scores, current, turn, passes, passed, bag: Array(g.bag.length).fill(0), racks: [Array(g.racks[0].length).fill(0), g.racks[1]] };
     mind.current.ask('think', d).then(async ({ move }) => { const left = 1900 - (performance.now() - t0); if (left > 0) await new Promise((r) => setTimeout(r, left)); if (gone) return; setThinking(false); setDown((o) => { const n = play(now.current.T, move); return o.filter((x) => n.g.board[x.q] < 0); }); setT((t) => play(t, move)); }, () => { if (!gone) { setThinking(false); setReady({ k: 0, up: false, bad: 'Subzero stopped.' }); } });
     return () => { gone = true; setThinking(false); setLooks(null); };
-  }, [T.key, g, ready.up]);
+  }, [T.key, g, ready.up, moved]);
 
   const want = useRef(0); // Enter pressed before the word on the board has been checked
   // check your word as you build it
@@ -166,29 +189,49 @@ export function App() {
   useEffect(() => { ice.current?.think(thinking); }, [thinking]);
   useEffect(() => { if (!thinking || !looks?.length || !ice.current) return; const b = boardEl.current.getBoundingClientRect(), u = b.width / 15; ice.current.weigh(looks.map((sq) => { const q = sq[sq.length >> 1]; return toward(b.left + (q % 15 + 0.5) * u, b.top + (Math.floor(q / 15) + 0.5) * u); })); }, [thinking, looks]);
   const setOrder = (tiles) => setT((t) => ({ ...t, tiles }));
-  const recall = () => { want.current = 0; if (now.current.down.length) snd.rattle(); setDown([]); setCur(null); setPick(null); };
+  // Spell the whole word and the board lights up every place it can go. Enter or a tap puts it there, and it can be moved from place to place before you play it
+  const unlay = () => { if (now.current.places.at >= 0) { now.current.down = []; setDown([]); setPlaces((p) => ({ ...p, at: -1 })); } };
+  const layAt = (k) => {
+    const { places: p, spell: w } = now.current, f = p.fits[k]; if (!f) return; const used = new Set(), mine = now.current.T.tiles, out = f.tiles.map((x) => { const own = w[x.i].id, t = mine.find((y) => y.id === own && !used.has(y.id) && (y.t === BLANK) === x.b) || mine.find((y) => !used.has(y.id) && y.t === (x.b ? BLANK : x.l)); used.add(t.id); return { id: t.id, t: t.t, q: x.q, l: x.l }; });
+    want.current = 0; setMiss(''); setCur(null); setPick(null); snd.tap(out.length); now.current.down = out; setDown(out); setPlaces({ ...p, at: k });
+  };
+  const layNext = (by) => { const { places: p, spell: w } = now.current; if (p.of !== w) { layWord.current = true; return; } if (!p.fits.length) { const word = w.map((x) => chr(x.l)).join(''); refuse(w.length < 2 ? 'Spell at least two letters.' : p.known ? `There’s no place for ${word}.` : `${word} isn’t in the North American word list.`, boardEl.current); return; } layAt(p.at < 0 ? (by < 0 ? p.fits.length - 1 : 0) : (p.at + by + p.fits.length) % p.fits.length); };
+  const addLetter = (x) => { unlay(); setMiss(''); setCur(null); setPick(null); snd.tap(now.current.spell.length); setSpell([...now.current.spell, x]); };
+  const tapTile = (tile) => {
+    const { spell: w, down: d, places: p } = now.current; if (d.length && p.at < 0) { snd.lift(); setPick((o) => (o === tile.id ? null : tile.id)); return; } // tiles placed by hand: carry on by hand
+    if (w.some((x) => x.id === tile.id)) { unlay(); snd.lift(); setSpell(w.filter((x) => x.id !== tile.id)); return; }
+    if (tile.t === BLANK) { setAsk({ kind: 'blank', tile }); return; } addLetter({ l: tile.t, id: tile.id, own: true });
+  };
+  useEffect(() => { let gone = false; if (!spell.length) { setPlaces((p) => (p.of ? { of: null, known: false, fits: [], at: -1 } : p)); return; } mind.current.ask('fit', { board: g.board, blanks: g.blanks, rack: g.racks[0], word: spell }).then((r) => { if (!gone) setPlaces({ ...r, of: spell, at: -1 }); }, () => {}); return () => { gone = true; }; }, [spell, g, ready.bad]);
+  useEffect(() => { if (now.current.places.at >= 0) { setDown([]); setPlaces((p) => ({ ...p, at: -1 })); } }, [g]);
+  useEffect(() => { if (layWord.current && places.of === spell) { layWord.current = false; layNext(1); } }, [places]);
+  const recall = () => { setSpell([]); want.current = 0; if (now.current.down.length) snd.rattle(); setDown([]); setCur(null); setPick(null); };
   // onto an empty square, or onto a tile you have just placed: then the two trade places (or that one goes back to the rack, where this one was)
   const put = (tile, q) => {
-    if (g.board[q] >= 0) return; if (tile.t === BLANK && tile.l === undefined) { setAsk({ kind: 'blank', tile, q }); return; }
+    if (g.board[q] >= 0) return; setSpell([]); if (tile.t === BLANK && tile.l === undefined) { setAsk({ kind: 'blank', tile, q }); return; }
     const all = now.current.down, from = all.find((d) => d.id === tile.id), other = all.find((d) => d.q === q && d.id !== tile.id); setMiss(''); snd.tap(all.length);
     setDown((o) => [...o.filter((d) => d.id !== tile.id && d.id !== other?.id), ...(other && from ? [{ ...other, q: from.q }] : []), { id: tile.id, t: tile.t, q, l: tile.l ?? tile.t }]); setPick(null);
     if (other && !from) setT((t) => ({ ...t, tiles: t.tiles.map((x) => (x.id === tile.id ? t.tiles.find((y) => y.id === other.id) : x.id === other.id ? t.tiles.find((y) => y.id === tile.id) : x)) }));
   };
   const lift = (id) => { snd.lift(); setDown((o) => o.filter((d) => d.id !== id)); };
   const step = (q, across, n = 1) => { const st = across ? 1 : 15; for (let x = q + st * n; ; x += st * n) { if (x < 0 || x > 224 || (across && Math.floor(x / 15) !== Math.floor(q / 15))) return null; if (!full(x)) return x; } };
-  const go = () => { const { verdict: v, down: d, yours: y } = now.current; if (!y) return; if (d.length && v?.of !== d) { want.current = d.length; return; } want.current = 0; if (!v?.ok) { if (d.length) refuse('', boardEl.current); return; } snd.word(d.length, Math.min(d.length, now.current.T.g.bag.length)); setT((t) => play(t, v.move, d.map((x) => x.id))); setDown([]); setCur(null); setPick(null); };
+  const go = () => { const { verdict: v, down: d, yours: y } = now.current; if (!y) return; if (d.length && v?.of !== d) { want.current = d.length; return; } want.current = 0; if (!v?.ok) { if (d.length) refuse('', boardEl.current); return; } snd.word(d.length, Math.min(d.length, now.current.T.g.bag.length)); setSpell([]); setT((t) => play(t, v.move, d.map((x) => x.id))); setDown([]); setCur(null); setPick(null); };
   const doSwap = () => { const ids = [...swap], w = T.tiles.filter((x) => swap.has(x.id)).map((x) => x.t); setSwap(null); setT((t) => play(t, { s: 0, r: -1, c: -1, h: false, w, p: 0, b: 0 }, ids)); };
   const again = () => { recall(); setSwap(null); setAsk(null); setSeenEnd(false); setT((t) => deal(t.turns ? 1 - t.first : t.first)); };
+  const tip = T.tip?.turn === T.turns ? T.tip.m : null; // this turn's hint, already paid for
   // One tap: the best word goes straight onto the board, named and scored, for you to play or clear
-  const lay = (h) => { want.current = 0; setCur(null); setPick(null); setMiss(''); snd.hint(h.lay.length); setDown(h.lay); setHint(h); };
+  const lay = (h) => { setSpell([]); want.current = 0; setCur(null); setPick(null); setMiss(''); snd.hint(h.lay.length); setDown(h.lay); setHint(h); };
+  const show = (m) => {
+    const ids = new Set(), tiles = []; m.w.forEach((l, i) => { const q = (m.r + (m.h ? 0 : i)) * 15 + m.c + (m.h ? i : 0); if (g.board[q] >= 0) return; const need = (m.b >> i) & 1 ? BLANK : l, x = now.current.T.tiles.find((y) => y.t === need && !ids.has(y.id)); if (x) { ids.add(x.id); tiles.push({ id: x.id, t: x.t, q, l }); } });
+    lay({ lay: tiles, msg: `${tiles.length === 7 ? 'Bingo! ' : ''}Try ${m.w.map(chr).join('')}, for ${m.s}.` });
+  };
   const help = () => {
-    if (!yours || hint?.wait) return; if (hint?.lay) { lay(hint); return; } const turn = T.turns, key = T.key; setHint({ wait: true, msg: 'Finding your best word' });
+    if (!yours || hint?.wait) return; if (tip) { show(tip); return; } if (T.hints >= HINTS || Date.now() < T.until) return; const turn = T.turns, key = T.key; setHint({ wait: true, msg: 'Finding your best word' });
     // Subzero may prefer to swap; then it is asked again as if the bag were too low for that, because a hint should be a word
     const { board, blanks, scores, turn: t, passes, passed } = g, think = (n) => mind.current.ask('think', { board, blanks, scores, current: 0, turn: t, passes, passed, bag: Array(n).fill(0), racks: [g.racks[0], Array(g.racks[1].length).fill(0)] });
     const t0 = performance.now(); think(g.bag.length).then((a) => (a.move?.r >= 0 || g.bag.length < 7 ? a : think(6))).then((a) => new Promise((r) => setTimeout(() => r(a), still ? 0 : Math.max(0, 420 - performance.now() + t0)))).then(({ move: m }) => {
       const n = now.current.T; if (n.turns !== turn || n.key !== key) return; if (now.current.swap || now.current.ask) { setHint(null); return; } if (!m || m.r < 0) { setHint({ msg: g.bag.length < 7 ? 'No word fits here. You’ll have to pass.' : 'No word fits here. Try a swap.' }); return; }
-      const ids = new Set(), tiles = []; m.w.forEach((l, i) => { const q = (m.r + (m.h ? 0 : i)) * 15 + m.c + (m.h ? i : 0); if (board[q] >= 0) return; const need = (m.b >> i) & 1 ? BLANK : l, x = n.tiles.find((y) => y.t === need && !ids.has(y.id)); if (x) { ids.add(x.id); tiles.push({ id: x.id, t: x.t, q, l }); } });
-      lay({ lay: tiles, msg: `${tiles.length === 7 ? 'Bingo! ' : ''}Try ${m.w.map(chr).join('')}, for ${m.s}.` });
+      setT((t) => spend(t, m)); show(m);
     }, () => setHint(null));
   };
   useEffect(() => setHint(null), [T.turns, T.key]);
@@ -199,11 +242,14 @@ export function App() {
     const on = (e) => {
       const s = now.current; if (s.ask || e.ctrlKey || e.metaKey || e.altKey || s.T.g.over) return; const k = e.key, btn = e.target.closest?.('button, a');
       if (k === 'Escape') { if (s.swap) setSwap(null); else recall(); return; } if (s.swap) return;
-      if (k === 'Enter') { if (btn) return; e.preventDefault(); go(); return; } if (k === ' ' && !btn && s.cur) { e.preventDefault(); setCur({ ...s.cur, across: !s.cur.across }); return; }
+      if (k === 'Enter') { if (btn && !(s.spell.length && btn.closest('.rack, .board'))) return; e.preventDefault(); if (s.spell.length && s.places.at < 0) layNext(1); else go(); return; } if (k === ' ' && !btn && s.cur) { e.preventDefault(); setCur({ ...s.cur, across: !s.cur.across }); return; }
       const mv = { ArrowLeft: [-1, 1], ArrowRight: [1, 1], ArrowUp: [-15, 0], ArrowDown: [15, 0] }[k];
+      if (mv && s.spell.length) { e.preventDefault(); layNext(mv[0] > 0 ? 1 : -1); return; }
       if (mv) { e.preventDefault(); if (!s.cur) { setCur({ q: 112, across: true }); return; } const x = s.cur.q + mv[0]; if (x >= 0 && x < 225 && (!mv[1] || Math.floor(x / 15) === Math.floor(s.cur.q / 15))) setCur({ q: x, across: s.cur.across }); return; }
-      if (k === 'Backspace') { e.preventDefault(); const d = s.down.at(-1); if (d) { lift(d.id); setCur({ q: d.q, across: s.cur?.across ?? true }); } return; }
-      if (/^[a-z]$/i.test(k) && !s.cur && !btn?.closest('dialog')) { if (s.T.turns) { refuse('Click a square first, then type.', boardEl.current); return; } s.cur = { q: 112, across: true }; }
+      if (k === 'Backspace') { e.preventDefault(); if (s.spell.length) { unlay(); snd.lift(); setSpell(s.spell.slice(0, -1)); return; } const d = s.down.at(-1); if (d) { lift(d.id); setCur({ q: d.q, across: s.cur?.across ?? true }); } return; }
+      if (/^[a-z]$/i.test(k) && !s.cur && !btn?.closest('dialog')) { // just type the word
+        if (s.down.length && s.places.at < 0) recall(); const l = ord(k.toUpperCase()), w = now.current.spell, tile = s.T.tiles.find((x) => x.t === l && !w.some((y) => y.id === x.id)); if (w.length < 15) addLetter({ l, id: tile?.id }); return;
+      }
       if (/^[a-z]$/i.test(k) && s.cur) { const free = s.T.tiles.filter((x) => !s.down.some((d) => d.id === x.id)), l = ord(k.toUpperCase()), tile = free.find((x) => x.t === l) || free.find((x) => x.t === BLANK); let { q } = s.cur; if (full(q)) q = step(q, s.cur.across); if (!tile) { refuse(`No ${k.toUpperCase()} on your rack.`); return; } if (q === null) return; setMiss(''); snd.tap(s.down.length); const d = { id: tile.id, t: tile.t, q, l }; now.current.down = [...s.down, d]; setDown((o) => [...o, d]); setPick(null); const nx = step(q, s.cur.across); now.current.cur = { q: nx ?? q, across: s.cur.across }; setCur(now.current.cur); }
     };
     addEventListener('keydown', on); return () => removeEventListener('keydown', on);
@@ -211,7 +257,7 @@ export function App() {
 
   // drag a tile, or tap it and then tap a square
   // The moving tile is a copy that never goes through React: it is placed straight from the pointer, once per frame, and only ever moves as one layer.
-  const spot = (x, y) => { const { box: r } = drag.current, pad = r.width * 0.012, c = Math.floor(((x - r.left - pad) / (r.width - 2 * pad)) * 15), w = Math.floor(((y - r.top - pad) / (r.height - 2 * pad)) * 15); return c >= 0 && c < 15 && w >= 0 && w < 15 ? w * 15 + c : -1; };
+  const spot = (x, y) => { const { box: r } = drag.current, pad = r.width * 0.012, near = (v) => (v > -0.7 && v < 15.7 ? Math.max(0, Math.min(14, Math.floor(v))) : -1), c = near(((x - r.left - pad) / (r.width - 2 * pad)) * 15), w = near(((y - r.top - pad) / (r.height - 2 * pad)) * 15); return c >= 0 && w >= 0 ? w * 15 + c : -1; }; // a tile held by its edge can hang a little over the side and still reach the outer squares
   const grab = (e, tile, from) => { if (e.button || swap || g.over || drag.current) return; drag.current = { tile, from, src: e.currentTarget, x: e.clientX, y: e.clientY, cx: e.clientX, cy: e.clientY, id: e.pointerId, lift: e.pointerType === 'touch' ? 46 : 0, on: false, q: -1 }; e.preventDefault(); };
   const begin = (d) => {
     const skin = d.from === 'board' ? boardEl.current.querySelector(`[data-tid="${d.tile.id}"]`) : d.src.firstElementChild; if (!skin) return false; const b = skin.getBoundingClientRect(), el = document.createElement('div');
@@ -222,14 +268,15 @@ export function App() {
   const place = (d) => {
     const over = d.q >= 0, want = over ? (d.box.width / 15 / d.w) * 1.16 : (d.slot / d.w) * 1.06; d.k += (want - d.k) * 0.24; d.up += (d.lift - d.up) * 0.3; d.tilt += ((still ? 0 : Math.max(-13, Math.min(13, (d.cx - d.lx) * 0.9))) - d.tilt) * 0.22; d.lx = d.cx;
     d.px = d.cx - d.gx * d.k; d.py = d.cy - d.gy * d.k - d.up; d.el.style.transform = `translate3d(${d.px - d.w / 2}px, ${d.py - d.w / 2}px, 0) rotate(${d.tilt.toFixed(2)}deg) scale(${d.k.toFixed(3)})`;
-    const q = spot(d.px, d.py); if (q !== d.q) { const c = boardEl.current.children; if (d.q >= 0) c[d.q].classList.remove('over'); d.q = q; if (q >= 0 && g.board[q] < 0) c[q].classList.add('over'); }
+    const q = spot(d.px, d.py); if (q !== d.q) { const cell = (n) => boardEl.current.querySelector(`.cell[data-q="${n}"]`); /* by its own number: other layers share the board */ if (d.q >= 0) cell(d.q)?.classList.remove('over'); d.q = q; if (q >= 0 && g.board[q] < 0) cell(q)?.classList.add('over'); }
   };
   const drop = (d) => { cancelAnimationFrame(d.raf); boardEl.current?.querySelector('.over')?.classList.remove('over'); boardEl.current?.classList.remove('dragging'); d.src.classList.remove('gone'); d.el?.remove(); };
   useEffect(() => {
     const move = (e) => { const d = drag.current; if (!d || e.pointerId !== d.id) return; d.cx = e.clientX; d.cy = e.clientY; if (d.on || Math.hypot(d.cx - d.x, d.cy - d.y) < 4) return; if (!begin(d)) { drag.current = null; return; } if (now.current.pick) setPick(null); if (now.current.cur) setCur(null); };
     const end = (e) => {
       const d = drag.current; if (!d || e.pointerId !== d.id) return; if (d.on && e.type !== 'pointercancel') { d.cx = e.clientX; d.cy = e.clientY; place(d); } drag.current = null; if (d.on) drop(d); if (e.type === 'pointercancel') return;
-      if (!d.on) { if (d.from === 'board') { const held = T.tiles.find((x) => x.id === now.current.pick), at = now.current.down.find((x) => x.id === d.tile.id); if (held && at) put(held, at.q); else lift(d.tile.id); } else { const c = now.current.cur; if (c && !full(c.q) && !touch) { put(d.tile, c.q); if (d.tile.t !== BLANK) { now.current.down = [...now.current.down, { id: d.tile.id, q: c.q }]; const nx = step(c.q, c.across); setCur(nx === null ? null : { q: nx, across: c.across }); } } else { snd.lift(); setPick((p) => (p === d.tile.id ? null : d.tile.id)); } } return; }
+      if (!d.on) { if (d.from === 'board') { const p = now.current.places; if (p.at >= 0) { const c = p.fits.map((f, i) => (f.tiles.some((x) => x.q === d.tile.q) ? i : -1)).filter((i) => i >= 0); if (c.length > 1) layAt(c[(c.indexOf(p.at) + 1) % c.length]); else { snd.lift(); unlay(); } return; } const held = T.tiles.find((x) => x.id === now.current.pick), at = now.current.down.find((x) => x.id === d.tile.id); if (held && at) put(held, at.q); else lift(d.tile.id); } else { const c = now.current.cur; if (c && !full(c.q) && !touch && !now.current.spell.length) { put(d.tile, c.q); if (d.tile.t !== BLANK) { now.current.down = [...now.current.down, { id: d.tile.id, q: c.q }]; const nx = step(c.q, c.across); setCur(nx === null ? null : { q: nx, across: c.across }); } } else tapTile(d.tile); } return; }
+      if (now.current.spell.length) setSpell([]); // dragged: from here on it is by hand
       const w = d.w * d.k; spots.current.set(d.tile.id, { left: d.px - w / 2 + scrollX, top: d.py - w / 2 + scrollY, width: w }); setT((t) => ({ ...t, tiles: t.tiles.slice() })); if (d.from === 'board') setDown((o) => o.slice()); // glide from the hand to wherever it lands
       if (d.q >= 0) { if (g.board[d.q] < 0) put(d.tile, d.q); return; }
       if (d.from === 'board') lift(d.tile.id); const slots = [...rackEl.current.children], r = rackEl.current.getBoundingClientRect(); if (d.py < r.top - 40 || d.py > r.bottom + 60) return; const k = slots.findIndex((s) => { const b = s.getBoundingClientRect(); return d.px < b.left + b.width / 2; });
@@ -238,26 +285,32 @@ export function App() {
     addEventListener('pointermove', move, { passive: true }); addEventListener('pointerup', end); addEventListener('pointercancel', end); return () => { removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); };
   });
   useEffect(() => () => { const d = drag.current; drag.current = null; if (d?.on) d.el.remove(); }, []);
-  const tapBoard = (e) => { const c = e.target.closest('.cell'); if (!c || g.over || swap) return; const q = +c.dataset.q; if (pick) { const t = T.tiles.find((x) => x.id === pick); if (t && !full(q)) put(t, q); return; } if (full(q)) return; setCur((o) => (o?.q === q ? { q, across: !o.across } : { q, across: o?.across ?? true })); };
+  const tapBoard = (e) => { const c = e.target.closest('.cell'); if (!c || g.over || swap) return; const q = +c.dataset.q, w = spell;
+    if (g.board[q] >= 0 && !pick && !cur && (!down.length || places.at >= 0)) { if (w.some((x) => x.q === q)) { unlay(); snd.lift(); setSpell(w.filter((x) => x.q !== q)); } else addLetter({ l: g.board[q], q }); return; } // a letter already on the board can be part of the word
+    if (w.length) {
+      const on = places.fits.map((f, i) => (f.tiles.some((x) => x.q === q) ? i : -1)).filter((i) => i >= 0).sort((x, y) => (places.fits[y].tiles[0].q === q) - (places.fits[x].tiles[0].q === q)); if (on.length) { layAt(on[(on.indexOf(places.at) + 1) % on.length]); return; }
+      if (w.length === 1 && w[0].own && !full(q)) { const t = T.tiles.find((x) => x.id === w[0].id); put(w[0].b ? { ...t, l: w[0].l } : t, q); return; } if (places.of === w && places.fits.length) refuse('Tap one of the lit squares.', boardEl.current); else layNext(1); return;
+    } if (pick) { const t = T.tiles.find((x) => x.id === pick); if (t && !full(q)) put(t, q); return; } if (full(q)) return; setCur((o) => (o?.q === q ? { q, across: !o.across } : { q, across: o?.across ?? true })); };
 
-  const cells = useMemo(() => { const at = new Map(down.map((d) => [d.q, d])), fresh = new Map(T.fresh.map((q, i) => [q, i])); return Array.from({ length: 225 }, (_, q) => { const d = at.get(q); return { q, l: d ? d.l : g.board[q], blank: d ? d.t === BLANK : !!g.blanks[q], mine: !!d, tid: d?.id, flip: d && down === hint?.lay ? down.indexOf(d) + 1 : 0, fresh: !d && fresh.has(q) ? (T.log.at(-1)?.p ? 'land' : 'hop') + (T.log.at(-1)?.all ? ' seven' : '') : '', n: fresh.get(q) ?? 0 }; }); }, [g, down, T.fresh, hint]);
+  const cells = useMemo(() => { const lit = new Set(places.fits.flatMap((f) => f.tiles.map((x) => x.q))), read = new Set(spell.map((x) => x.q)), at = new Map(down.map((d) => [d.q, d])), fresh = new Map(T.fresh.map((q, i) => [q, i])); return Array.from({ length: 225 }, (_, q) => { const d = at.get(q); return { q, fit: !d && lit.has(q), read: read.has(q), l: d ? d.l : g.board[q], blank: d ? d.t === BLANK : !!g.blanks[q], mine: !!d, tid: d?.id, flip: d && down === hint?.lay ? down.indexOf(d) + 1 : 0, fresh: !d && fresh.has(q) ? (T.log.at(-1)?.p ? 'land' : 'hop') + (T.log.at(-1)?.all ? ' seven' : '') : '', n: fresh.get(q) ?? 0 }; }); }, [g, down, T.fresh, hint, places, spell]);
   const [a, b] = g.scores, unseen = g.bag.length, canSwap = unseen >= 7, won = a > b ? 1 : a < b ? -1 : 0;
   const loading = !ready.up && !ready.bad ? `Subzero is loading, ${Math.min(99, ready.k)}%` : '';
-  const line = miss && !g.over ? miss : hint && yours && !swap && (hint.wait || (hint.lay ? down === hint.lay : !down.length)) ? hint.msg : g.over ? (won > 0 ? 'You won this one.' : won < 0 ? 'Subzero won this one.' : 'It’s a tie.') : ready.bad ? ready.bad : swap ? 'Tap the tiles you want to swap.' : !yours ? loading || (looks?.length ? `Subzero is weighing ${looks.length} ${looks.length > 1 ? 'plays' : 'play'}` : 'Subzero is reading the board') : verdict?.why ? verdict.why : verdict?.ok ? (down.length === 7 ? 'Bingo! All seven tiles, 50 extra.' : verdict.words.length > 1 ? `Makes ${verdict.words.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : 'Good word.') : down.length ? '' : pick ? 'Now tap a square.' : !T.turns ? 'You start. Cross the star.' : loading || 'Your turn.';
+  const line = miss && !g.over ? miss : hint && yours && !swap && (hint.wait || (hint.lay ? down === hint.lay : !down.length)) ? hint.msg : g.over ? (won > 0 ? 'You won this one.' : won < 0 ? 'Subzero won this one.' : 'It’s a tie.') : ready.bad ? ready.bad : swap ? 'Tap the tiles you want to swap.' : !yours ? loading || (looks?.length ? `Subzero is weighing ${looks.length} ${looks.length > 1 ? 'plays' : 'play'}` : 'Subzero is reading the board') : verdict?.why ? verdict.why : verdict?.ok ? (down.length === 7 ? 'Bingo! All seven tiles, 50 extra.' : verdict.words.length > 1 ? `Makes ${verdict.words.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : 'Good word.') : down.length ? '' : pick ? 'Now tap a square.' : !T.turns ? (touch ? 'You start. Tap tiles to spell.' : 'You start. Type a word.') : loading || 'Your turn.';
   const them = !g.over && g.current === 1 ? (ready.up ? 'Thinking' : 'Loading') : '';
-  const bothOut = T.last;
+  const bothOut = T.last, spelling = spell.length > 0 && !miss && !swap && !g.over, nFit = places.of === spell ? places.fits.length : 0;
+  const note = spell.length < 2 || places.of !== spell ? '' : places.at >= 0 ? (nFit > 1 ? `${places.at + 1} of ${nFit}` : 'Ready') : nFit ? `${nFit} ${nFit > 1 ? 'places' : 'place'}` : places.known ? 'No room for it' : 'Not a word yet';
 
   return <div className="play">
-    <header><a className="brand" ref={cold} href="/" aria-label="Subzero, home"><svg viewBox="14 10 80 82" aria-hidden="true"><path d="M61.5 29.5C57.5 21.5 48.5 18 40 18.5 29.500 19.200 22.500 25 22.500 33 22.500 51.500 60.500 43.500 60.500 61 60.500 70 52 75.500 41.500 75.500 32 75.500 24.500 71.500 21 63.500" /><ellipse cx="79" cy="77" rx="7.200" ry="9.200" /></svg><span>Subzero</span></a>
-      <div className="top"><Sky /><button className="snd" aria-pressed={sound} aria-label="Sound" title={sound ? 'Sound on' : 'Sound off'} onClick={() => { snd.setSound(!sound); setSoundOn(!sound); }}><Icon d={sound ? I.on : I.off} /></button><button onClick={() => setAsk({ kind: 'help' })} aria-label="How to play"><span className="lg">How to play</span><span className="sm"><Icon d={I.help} /></span></button><button onClick={() => (T.turns && !g.over ? setAsk({ kind: 'new' }) : again())} aria-label="New game"><span className="lg">New game</span><span className="sm"><Icon d={I.plus} /></span></button></div></header>
+    <header><h1 className="sr">Play Subzero, a free word game against an AI</h1><a className="brand" ref={cold} href="/" aria-label="Subzero, home" data-side="right" data-tip="Back to the homepage"><svg viewBox="14 10 80 82" aria-hidden="true"><path d="M61.5 29.5C57.5 21.5 48.5 18 40 18.5 29.500 19.200 22.500 25 22.500 33 22.500 51.500 60.500 43.500 60.500 61 60.500 70 52 75.500 41.500 75.500 32 75.500 24.500 71.500 21 63.500" /><ellipse cx="79" cy="77" rx="7.200" ry="9.200" /></svg><span>Subzero</span></a>
+      <div className="top"><Sky /><button className="snd" aria-pressed={sound} aria-label="Sound" data-tip={sound ? 'Turn sound off' : 'Turn sound on'} data-now={sound ? 'Sound on' : 'Sound off'} onClick={() => { snd.setSound(!sound); setSoundOn(!sound); }}><Icon d={sound ? I.on : I.off} /></button><button onClick={() => setAsk({ kind: 'words' })} aria-label="Word list"><span className="lg">Word list</span><span className="sm"><Icon d={I.book} /></span></button><button onClick={() => setAsk({ kind: 'help' })} aria-label="How to play"><span className="lg">How to play</span><span className="sm"><Icon d={I.help} /></span></button><button onClick={() => (T.turns && !g.over ? setAsk({ kind: 'new' }) : again())} aria-label="New game"><span className="lg">New game</span><span className="sm"><Icon d={I.plus} /></span></button></div></header>
     <main className={g.over ? 'ended' : ''}>
       <section className={'side you' + ((g.over ? won >= 0 : yours) ? ' on' : '')} aria-label="You"><span className="who">You</span><Count v={a} /><p className="did" key={'y' + (bothOut[0]?.n ?? 0)}><strong>{bothOut[0]?.title}</strong><span>{bothOut[0]?.note}</span></p></section>
       <section className={'side them' + ((g.over ? won <= 0 : !yours) ? ' on' : '')} aria-label="Subzero"><span className="who">Subzero</span><Count v={b} />
         <p className="did" key={'t' + (bothOut[1]?.n ?? 0) + !!them}>{them ? <strong className="busy">{them}{thinking && <em aria-hidden="true"><i /><i /><i /></em>}</strong> : <><strong>{bothOut[1]?.title}</strong><span>{bothOut[1]?.note}</span></>}</p></section>
       <figure ref={kel} className={'kel' + (thinking ? ' busy' : '')}><div className="face"><img src="/still/kelvin-face.webp" alt="Kelvin, the ice fighter who plays for Subzero" width="1200" height="606" draggable="false" /><i /><i /></div>{live && !still && <canvas ref={iceEl} aria-hidden="true" />}</figure>
-      {T.log.length ? <ol className="log" aria-label="Words played, newest first">{T.log.slice().reverse().map((x, k) => <li key={T.log.length - k} className={x.p ? 'foe' : ''}><span>{x.p ? 'Subzero' : 'You'}</span><b>{x.w}</b>{x.all && <small>Bingo</small>}<em>{x.s}</em></li>)}</ol>
+      {T.log.length ? <div className="played"><ol className="log" aria-label="Words played, newest first">{T.log.slice().reverse().map((x, k) => <li key={T.log.length - k} className={x.p ? 'foe' : ''}><span>{x.p ? 'Subzero' : 'You'}</span><b>{x.w}</b>{x.all && <small>Bingo</small>}<em>{x.s}</em></li>)}</ol><button className="all" onClick={() => setAsk({ kind: 'match' })}>All moves and picture</button></div>
         : <p className="log start">Light squares boost a letter, dark ones the word.</p>}
-      <div className="frame"><div className={'board' + (pick ? ' aim' : '')} ref={boardEl} onClick={tapBoard} role="group" aria-label="Board. Use the arrow keys to move, type to place letters, and Enter to play.">
+      <div className="frame"><div className={'board' + (pick ? ' aim' : '')} ref={boardEl} onClick={tapBoard} role="group" aria-label="Board. Type a word, press Enter to put it down, use the arrow keys to move it, and press Enter again to play.">
         <Frost T={T} />
         {cells.map((c) => <Cell key={c.q} {...c} at={cur?.q === c.q && !g.over} across={cur?.q === c.q ? cur.across : true} />)}
         {thinking && looks && <Looks looks={looks} />}
@@ -269,25 +322,28 @@ export function App() {
         {verdict?.ok && down.length > 0 && <b className="chip" key={verdict.move.s} aria-hidden="true" style={{ '--r': verdict.move.r + (verdict.move.h ? 0 : verdict.move.w.length - 1), '--c': verdict.move.c + (verdict.move.h ? verdict.move.w.length - 1 : 0) }}>{verdict.move.s}</b>}
         {down.map((d) => <button key={d.id} className="hand-on" style={{ '--r': Math.floor(d.q / 15), '--c': d.q % 15 }} aria-label={`Take back ${chr(d.l)}`} onPointerDown={(e) => grab(e, { ...d }, 'board')} onClick={(e) => { e.stopPropagation(); if (e.detail === 0) lift(d.id); }} />)}
       </div></div>
-      <p className={'say' + (verdict?.why || miss ? ' no' : '')}><span>{line === 'Your turn.' && T.last[1]?.title && <i>{T.last[1].title}. </i>}{line}</span>{ready.bad && !g.over && <button className="retry" onClick={wake}>Try again</button>}</p>
+      {spelling ? <div className="say spell" role="status" aria-label={`${spell.map((x) => chr(x.l)).join('')}. ${note}`}><div className="word" style={{ '--n': spell.length }}>{spell.map((x, i) => <span key={i} className={'tl' + (x.id === undefined ? ' lent' : '') + (x.b ? ' bl' : '')}>{chr(x.l)}</span>)}</div><em key={note} className={note === 'Not a word yet' ? 'soon' : ''}>{note}</em></div> : <p className={'say' + (verdict?.why || miss ? ' no' : '')}><span>{line === 'Your turn.' && T.last[1]?.title && <i>{T.last[1].title}. </i>}{line === verdict?.why && line.includes('North American') ? <>{line.split('North American')[0]}<span className="na">North American</span><span className="us">US</span>{line.split('North American')[1]}</> : line}</span>{ready.bad && !g.over && <button className="retry" onClick={wake}>Try again</button>}</p>}
       {g.over && <div className="end"><h2>{won > 0 ? `You won by ${a - b}` : won < 0 ? `Subzero won by ${b - a}` : 'It’s a tie'}</h2>{T.best && <p>Your best word was <b>{T.best.w}</b>, for {T.best.s}.</p>}</div>}
-      <button className="bag" onClick={() => setAsk({ kind: 'bag' })} aria-label={`${unseen} tiles left in the bag. See which letters are still out there`}><Icon d="M8 8.500 6.200 4.500h11.600L16 8.500M8 8.500h8M8 8.500c-2.700 2.300-4 5-4 7.500 0 3.200 2 4.500 8 4.500s8-1.300 8-4.500c0-2.500-1.300-5.200-4-7.500" />{unseen}</button>
-      <div className={'rack' + (swap ? ' swapping' : '')} ref={rackEl} role="group" aria-label="Your tiles">{rack.map((x, i) => <button key={x.id} data-id={x.id} style={{ '--i': i }} className={'slot' + (pick === x.id || swap?.has(x.id) ? ' up' : '')} aria-pressed={swap ? swap.has(x.id) : pick === x.id} aria-label={x.t === BLANK ? 'Blank tile' : `${chr(x.t)}, ${VAL[x.t]} ${VAL[x.t] === 1 ? 'point' : 'points'}`}
-        onPointerDown={(e) => grab(e, x, 'rack')} onClick={(e) => { if (swap) { setSwap((o) => { const s = new Set(o); if (!s.delete(x.id)) s.add(x.id); return s; }); } else if (e.detail === 0) setPick((p) => (p === x.id ? null : x.id)); }}><div className="tl"><Face l={x.t} /></div></button>)}</div>
-      {g.over ? <div className="acts done"><button className="btn main" onClick={again}>Play again</button></div> : swap ? <><div className="tools one"><button onClick={() => setSwap(null)}>Cancel</button></div><div className="acts"><button className="btn main" disabled={!swap.size} onClick={doSwap}>{swap.size ? `Swap ${swap.size} ${swap.size > 1 ? 'tiles' : 'tile'}` : 'Swap'}</button></div></> : <>
-        <div className="tools">{down.length ? <button onClick={recall}><Icon d={I.back} />Clear</button> : <button onClick={shuffle}><Icon d={I.mix} />Shuffle</button>}
-          <button disabled={!yours || !ready.up || hint?.wait || (!!hint?.lay && down === hint.lay)} onClick={help}><Icon d={I.hint} />Hint</button>
-          <button disabled={!yours || !canSwap} title={canSwap ? undefined : 'You can only swap while the bag has 7 tiles or more'} onClick={() => { recall(); setSwap(new Set()); }}><Icon d={I.swap} />Swap</button><button disabled={!yours} onClick={() => { recall(); setAsk({ kind: 'pass' }); }}><Icon d={I.pass} />Pass</button></div>
+      <button className="bag" data-side="left" data-tip="See the letters still out there" onClick={() => setAsk({ kind: 'bag' })} aria-label={`${unseen} tiles left in the bag. See which letters are still out there`}><Icon d="M8 8.500 6.200 4.500h11.600L16 8.500M8 8.500h8M8 8.500c-2.700 2.300-4 5-4 7.500 0 3.200 2 4.500 8 4.500s8-1.300 8-4.500c0-2.500-1.300-5.200-4-7.500" />{unseen}</button>
+      <div className={'rack' + (swap ? ' swapping' : '')} ref={rackEl} role="group" aria-label="Your tiles">{rack.map((x, i) => <button key={x.id} data-id={x.id} style={{ '--i': i }} className={'slot' + (pick === x.id || swap?.has(x.id) || (places.at < 0 && spell.some((y) => y.id === x.id)) ? ' up' : '')} aria-pressed={swap ? swap.has(x.id) : pick === x.id || spell.some((y) => y.id === x.id)} aria-label={x.t === BLANK ? 'Blank tile' : `${chr(x.t)}, ${VAL[x.t]} ${VAL[x.t] === 1 ? 'point' : 'points'}`}
+        onPointerDown={(e) => grab(e, x, 'rack')} onClick={(e) => { if (swap) { setSwap((o) => { const s = new Set(o); if (!s.delete(x.id)) s.add(x.id); return s; }); } else if (e.detail === 0) tapTile(x); }}><div className="tl"><Face l={x.t} /></div></button>)}</div>
+      {g.over ? <div className="acts done"><button className="btn main" onClick={again}>Play again</button><button className="btn see" onClick={() => setAsk({ kind: 'match' })}>See the match</button></div> : swap ? <><div className="tools one"><button onClick={() => setSwap(null)}>Cancel</button></div><div className="acts"><button className="btn main" disabled={!swap.size} onClick={doSwap}>{swap.size ? `Swap ${swap.size} ${swap.size > 1 ? 'tiles' : 'tile'}` : 'Swap'}</button></div></> : <>
+        <div className="tools" data-hush="">{down.length || spell.length ? <button data-tip="Take your tiles back" onClick={recall}><Icon d={I.back} />Clear</button> : <button data-tip="Mix up your tiles" onClick={shuffle}><Icon d={I.mix} />Shuffle</button>}
+          <HintButton T={T} again={!!tip} off={!yours || !ready.up || !!hint?.wait || (!!hint?.lay && down === hint.lay)} onClick={help} />
+          <button disabled={!yours || !canSwap} data-tip={canSwap ? 'Trade tiles for new ones. Uses your turn' : 'Swapping needs 7 tiles in the bag'} onClick={() => { recall(); setSwap(new Set()); }}><Icon d={I.swap} />Swap</button><button data-tip="Skip this turn" disabled={!yours} onClick={() => { recall(); setAsk({ kind: 'pass' }); }}><Icon d={I.pass} />Pass</button></div>
         <div className="acts"><button className={'btn main' + (yours && verdict?.ok ? ' go' : '')} disabled={!yours || !verdict?.ok} onClick={go}>{yours && verdict?.ok ? <>Play<span className="worth">{verdict.move.s}</span></> : 'Play'}</button></div></>}
     </main>
     <p className="sr" role="status">{g.over ? (won > 0 ? 'You won' : won < 0 ? 'Subzero won' : 'A tie') + `, ${a} to ${b}.` : yours && T.last[1] ? `Subzero: ${T.last[1].title}. Your turn. ${line}` : line}</p>
-    {ask?.kind === 'blank' && <Sheet title="Pick a letter" onClose={() => setAsk(null)}><div className="abc">{Array.from({ length: 26 }, (_, l) => <button key={l} className="tl" onClick={() => { put({ ...ask.tile, l }, ask.q); setAsk(null); }}>{chr(l)}</button>)}</div></Sheet>}
+    {moved && <Sheet title="Playing in another tab" onClose={() => {}}><p>Your game carried on there. Bring it back here whenever you like.</p><div className="row"><button className="btn" onClick={() => location.reload()}>Play here</button></div></Sheet>}
+    {ask?.kind === 'blank' && !moved && <Sheet title="Pick a letter" onClose={() => setAsk(null)}><div className="abc">{Array.from({ length: 26 }, (_, l) => <button key={l} className="tl" onClick={() => { if (ask.q === undefined) addLetter({ l, id: ask.tile.id, own: true, b: true }); else put({ ...ask.tile, l }, ask.q); setAsk(null); }}>{chr(l)}</button>)}</div></Sheet>}
     {ask?.kind === 'bag' && <Sheet title="Letters still out there" wide onClose={() => setAsk(null)}><p>{unseen ? `${unseen} in the bag, ${g.racks[1].length} with Subzero.` : 'The bag is empty, so these are all with Subzero.'}</p><div className="count">{outThere(g).map((n, l) => <div key={l} className={n ? '' : 'none'}><span className="tl">{l === BLANK ? '' : chr(l)}</span>{n}</div>)}</div><div className="row"><button className="btn" onClick={() => setAsk(null)}>Back to the game</button></div></Sheet>}
     {ask?.kind === 'pass' && <Sheet title="Pass this turn?" onClose={() => setAsk(null)}><p>You score nothing and Subzero plays next.</p><div className="row"><button className="btn" onClick={() => { setAsk(null); setT((t) => play(t, null)); }}>Pass</button><button className="btn soft" onClick={() => setAsk(null)}>Keep playing</button></div></Sheet>}
     {ask?.kind === 'new' && !g.over && <Leave g={g} thinking={thinking} onStay={() => setAsk(null)} onLeave={again} />}
-    {ask?.kind === 'help' && <Rules touch={touch} onClose={() => setAsk(null)} />}
+    {ask?.kind === 'help' && <Rules touch={touch} onClose={() => setAsk(null)} onWords={() => setAsk({ kind: 'words' })} />}
+    {ask?.kind === 'match' && <Sheet title="The match" className="sheet2" onClose={() => setAsk(null)}><Match T={T}><button className="btn soft" onClick={() => setAsk(null)}>{g.over ? 'See the board' : 'Back to the game'}</button></Match></Sheet>}
+    {ask?.kind === 'words' && <Sheet title="Word list" className="words" onClose={() => setAsk(null)}><Words ask={(...a) => mind.current.ask(...a)} touch={touch} val={VAL} /><div className="row"><button className="btn" onClick={() => setAsk(null)}>Back to the game</button></div></Sheet>}
     {g.over && won < 0 && showEnd && !seenEnd && <div className="iced" aria-hidden="true"><Ice plan={onScreen} wait={150} /></div>}
     {g.over && showEnd && !seenEnd && <Sheet ice={won < 0 ? LOST : TWO} title={won > 0 ? 'You beat Subzero' : won < 0 ? 'Subzero wins' : 'It’s a tie'} className={won < 0 ? 'frozen' : ''} onClose={() => setSeenEnd(true)} top={<div className={'hero' + (won > 0 ? ' won' : '')}><img src="/still/kelvin-face.webp" alt="" width="1200" height="606" />{won > 0 && Array.from({ length: 18 }, (_, i) => <i key={i} style={{ '--x': (i * 37) % 100 + '%', '--w': (i * 53) % 900 + 'ms', '--z': 0.6 + ((i * 29) % 10) / 12 }} />)}</div>}>
-      <div className="final"><div className={won < 0 ? 'less' : ''}><span>You</span><b>{a}</b></div><div className={won > 0 ? 'less' : ''}><span>Subzero</span><b>{b}</b></div></div><p>{won > 0 ? `By ${a - b} ${a - b > 1 ? 'points' : 'point'}.` : won < 0 ? `By ${b - a} ${b - a > 1 ? 'points' : 'point'}.` : ''}{won !== 0 && T.best && <br />}{T.best && `Your best word was ${T.best.w}, for ${T.best.s}.`}</p><div className="row"><button className="btn" onClick={again}>Play again</button><button className="btn soft" onClick={() => setSeenEnd(true)}>See the board</button></div></Sheet>}
+      <div className="final"><div className={won < 0 ? 'less' : ''}><span>You</span><b>{a}</b></div><div className={won > 0 ? 'less' : ''}><span>Subzero</span><b>{b}</b></div></div><p>{won > 0 ? `By ${a - b} ${a - b > 1 ? 'points' : 'point'}.` : won < 0 ? `By ${b - a} ${b - a > 1 ? 'points' : 'point'}.` : ''}{won !== 0 && T.best && <br />}{T.best && `Your best word was ${T.best.w}, for ${T.best.s}.`}<br />{T.hints ? `You used ${T.hints} ${T.hints > 1 ? 'hints' : 'hint'}.` : 'You used no hints.'}</p><div className="row"><button className="btn" onClick={again}>Play again</button><button className="btn soft" onClick={() => { setSeenEnd(true); setAsk({ kind: 'match' }); }}>See the match</button></div></Sheet>}
   </div>;
 }

@@ -1,0 +1,10 @@
+# Only what the site is built from
+/*
+!/site
+!/twl15.txt
+!/latest_model.onnx
+!/latest_imagine.onnx
+!/vercel.json
+/site/node_modules
+/site/dist
+/site/brain-test

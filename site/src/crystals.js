@@ -32,6 +32,8 @@ export function rim({ x = 0, y = 0, w, h, unit, corners = ['tl', 'tr', 'br', 'bl
 export function round(squares, at, size, taken) {
   const R = rng(squares[0] * 31 + squares.length), all = []; for (const q of squares) { const [x, y] = at(q); for (const [dx, dy, n] of [[1, 0, 1], [-1, 0, -1], [0, 1, 15], [0, -1, -15]]) { if (taken(q, n)) continue; for (let i = 0; i < 4; i++) { const v = (i + 0.2 + R() * 0.6) / 4 - 0.5; const s = make(R, x + (dx * 0.42 + Math.abs(dy) * v) * size, y + (dy * 0.42 + Math.abs(dx) * v) * size, Math.atan2(dy, dx) + (R() - 0.5) * 0.8, size * (0.32 + R() * 0.42), 0.26 + R() * 0.1, 160); s.d = 420 + R() * 260; all.push(s); } } } return all;
 }
+/** Draws them all at once, full-grown: for a picture. */
+export const drawIce = (g, list) => { g.save(); g.lineJoin = 'round'; list.forEach((s) => crystal(g, s, 1)); g.restore(); };
 /** Grows a list of crystals on a canvas once, then leaves it alone. plan(w, h) returns the crystals for that size. Returns a stop function. */
 export function growOn(canvas, plan, { wait = 0, still = false } = {}) {
   const g = canvas.getContext('2d'); let list = [], raf = 0, from = 0, done = still, W = 0, H = 0, n = 0, set = null, sg = null, kept = 0; if (!g) return () => {};

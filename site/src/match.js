@@ -64,7 +64,7 @@ export function createMatch({ reduced }) {
   };
   const queueLoop = () => { clearTimeout(timer); if (playing && seen) timer = setTimeout(() => jump(START), 5200); };
   const queue = (ms) => { clearTimeout(timer); if (playing && seen) timer = setTimeout(step, ms); };
-  const setPlay = (v) => { playing = v; pp.classList.toggle('paused', !v); pp.setAttribute('aria-label', v ? 'Pause the match' : 'Play the match'); v ? (turn >= N ? jump(START) : queue(150)) : clearTimeout(timer); };
+  const setPlay = (v) => { playing = v; pp.classList.toggle('paused', !v); pp.setAttribute('aria-label', v ? 'Pause the match' : 'Play the match'); pp.dataset.tip = v ? 'Pause the match' : 'Play the match'; v ? (turn >= N ? jump(START) : queue(150)) : clearTimeout(timer); };
   pp.addEventListener('click', () => setPlay(!playing));
   range.addEventListener('input', () => { if (playing) setPlay(false); jump(+range.value); });
   jump(START); pp.classList.toggle('paused', !playing);

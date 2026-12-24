@@ -1,3 +1,4 @@
+// Not part of the site: this drew the pictures in src/art. Run it in a browser to make them again.
 // A small photographic moon, worked out once from noise and craters and lit from the upper left. No picture to download.
 // It is worked out a few rows at a time, so nothing on the page waits for it.
 const idle = window.requestIdleCallback ? () => new Promise((r) => requestIdleCallback(r, { timeout: 400 })) : () => new Promise((r) => setTimeout(r, 16));

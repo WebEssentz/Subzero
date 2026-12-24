@@ -11,8 +11,16 @@ const dir = `brain/${hash.digest('hex').slice(0, 10)}/`, brain = {
 };
 // these two let the browser give Subzero more than one processor core; the live host has to send them too
 const headers = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
+// The site's own address, used in everything search engines and share previews read. When you get a domain, change it here only.
+const SITE = 'https://subzero-ruddy.vercel.app', PAGES = ['/', '/play/'], found = {
+  name: 'found', transformIndexHtml: (html) => html.replaceAll('%SITE%', SITE),
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'robots.txt', source: `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n` });
+    this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${PAGES.map((p) => `  <url><loc>${SITE}${p}</loc></url>`).join('\n')}\n</urlset>\n` });
+  },
+};
 export default {
-  plugins: [react(), brain], define: { __BRAIN__: JSON.stringify({ dir: '/' + dir, size: Object.fromEntries(Object.entries(data).map(([k, b]) => [k, b.length])) }) },
+  plugins: [react(), brain, found], define: { __BRAIN__: JSON.stringify({ dir: '/' + dir, size: Object.fromEntries(Object.entries(data).map(([k, b]) => [k, b.length])) }) },
   server: { headers }, preview: { headers }, worker: { format: 'es' }, optimizeDeps: { exclude: ['onnxruntime-web'] },
   build: { rollupOptions: { input: { main: at('index.html'), play: at('play/index.html') } } },
 };

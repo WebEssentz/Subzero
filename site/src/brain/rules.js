@@ -140,7 +140,29 @@ export function judge(board, blanks, tiles, lex) {
   if (board.every((x) => x < 0)) { if (!fresh.has(112)) return no('The first word has to cross the star.'); if (tiles.length < 2) return no('Use at least two letters.'); }
   else if (!tiles.some(({ q }) => [[q % BS > 0, q - 1], [q % BS < BS - 1, q + 1], [q >= BS, q - BS], [q < 210, q + BS]].some(([ok, n]) => ok && board[n] >= 0))) return no('Join it to a word on the board.');
   const words = [main, ...tiles.map((t) => line(t.q, !h))].filter((a) => a.length > 1), text = (a) => a.map((q) => chr(b[q])).join(''), bad = [...new Set(words.filter((a) => !lex.has(a.map((q) => b[q]))).map(text))];
-  if (bad.length) return no(`${bad.join(' and ')} ${bad.length > 1 ? 'aren’t' : 'isn’t'} in the word list.`, bad);
+  if (bad.length) return no(`${bad.join(' and ')} ${bad.length > 1 ? 'aren’t' : 'isn’t'} in the North American word list.`, bad);
   let s = tiles.length === 7 ? 50 : 0; for (const a of words) { let v = 0, k = 1; for (const q of a) { const x = fresh.has(q) ? BONUS[q] : 0; v += (bl[q] ? 0 : VAL[b[q]]) * (x === 1 ? 2 : x === 2 ? 3 : 1); k *= x === 3 ? 2 : x === 4 ? 3 : 1; } s += v * k; }
   return { ok: true, why: '', bad, words: words.map(text), move: { s, r: Math.floor(main[0] / BS), c: main[0] % BS, h, w: main.map((q) => b[q]), p: tiles.length, b: main.reduce((m, q, i) => m | (fresh.has(q) && bl[q] ? 1 << i : 0), 0) } };
+}
+
+/** Every legal place for a whole word. word: [{ l: letter, q?: the board square it was read from, own?: it must be one of your tiles, b?: that tile is a blank }]. */
+export function fits(board, blanks, rack, word, lex) {
+  const n = word.length, found = []; if (n < 2 || !lex.has(word.map((x) => x.l))) return { known: false, fits: found };
+  const have = Array(27).fill(0); rack.forEach((t) => have[t]++);
+  for (const h of [true, false]) for (let q0 = 0; q0 < 225; q0++) {
+    const st = h ? 1 : BS, at = h ? q0 % BS : Math.floor(q0 / BS); if (at + n > BS || (at > 0 && board[q0 - st] >= 0) || (at + n < BS && board[q0 + n * st] >= 0)) continue;
+    const need = []; let ok = true; for (let i = 0; i < n && ok; i++) { const q = q0 + i * st, x = word[i]; if (board[q] >= 0) ok = board[q] === x.l && !x.own && (x.q === undefined || x.q === q); else if (x.q !== undefined) ok = false; else need.push({ q, l: x.l, b: !!x.b, i }); }
+    if (!ok || !need.length || need.length > rack.length) continue;
+    const left = have.slice(); for (const t of need) if (t.b) left[BLANK]--; for (const t of need) if (!t.b) { if (left[t.l] > 0) left[t.l]--; else { t.b = true; left[BLANK]--; } } if (left[BLANK] < 0) continue;
+    if (judge(board, blanks, need, lex).ok) found.push({ q: q0, h, tiles: need });
+  }
+  return { known: true, fits: found.sort((a, b) => a.q - b.q) };
+}
+
+/** Look through the word list in order. start: only words beginning with these letters. test: which of them to keep. Gives how many there are and the first ones. */
+export function browse(lex, { start = '', length = BS, max = 1500, test = () => true }) {
+  let at = 0; for (const c of start) { let k = lex.F[at]; while (k && lex.L[k] !== c.charCodeAt(0) - 65) k = lex.X[k]; if (!k) return { ok: false, total: 0, list: [] }; at = k; }
+  const list = []; let total = 0; const add = (w) => { if (test(w)) { total++; if (list.length < max) list.push(w); } };
+  if (at && lex.D[at]) add(start); const walk = (n, w) => { if (w.length >= length) return; for (let k = lex.F[n]; k; k = lex.X[k]) { const v = w + chr(lex.L[k]); if (lex.D[k]) add(v); walk(k, v); } }; walk(at, start);
+  return { ok: !!(at && lex.D[at]), total, list };
 }

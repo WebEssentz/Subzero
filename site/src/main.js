@@ -4,6 +4,7 @@ import face from './face.js';
 import { brim, chill, grower, growOn, lip, onLetters, rim } from './crystals.js';
 import { isNight, onSky, setNight, turning } from './sky.js';
 import letters from './letters.json';
+import './tips.js';
 const store = { get: () => { try { return sessionStorage.getItem('q2'); } catch { return null; } }, set: (v) => { try { sessionStorage.setItem('q2', v); } catch {} } };
 const early = document.querySelector('#world'), canDraw = (() => { try { const g = early.getContext('webgl2', { alpha: false, depth: true, stencil: false, antialias: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true }); if (!g) return null; const i = g.getExtension('WEBGL_debug_renderer_info'), n = i ? g.getParameter(i.UNMASKED_RENDERER_WEBGL) : ''; return /swiftshader|llvmpipe|softpipe|basic render|software/i.test(n) || location.search === '?flat' ? null : g; } catch { return null; } })();
 const iceFile = canDraw ? import('./ice.js') : null; iceFile?.catch(() => {});
@@ -118,7 +119,7 @@ addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse' && ice) {
 root.addEventListener('pointerleave', () => { mOn = false; if (ice) ice.ptr.on = 0; });
 addEventListener('click', (e) => { if (open && !e.target.closest('#nav')) return setOpen(false); });
 document.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#"]'); if (!a) return; e.preventDefault(); setOpen(false); const id = a.hash.slice(1); history.replaceState(null, '', id === 'top' ? location.pathname : a.hash); scrollTo({ top: id === 'top' ? 0 : place(document.getElementById(id)) + 4, behavior: reduced ? 'auto' : 'smooth' }); });
-addEventListener('resize', () => { measure(); if (innerWidth !== wideAt) { wideAt = innerWidth; spaceLetters(); } ice?.resize(); frame = -1; }); let wideAt = innerWidth; // a phone's address bar sliding away is not a new layout
+addEventListener('resize', () => { if (innerWidth !== wideAt || !matchMedia('(pointer: coarse)').matches) measure(); if (innerWidth !== wideAt) { wideAt = innerWidth; spaceLetters(); } ice?.resize(); frame = -1; }); let wideAt = innerWidth; // a phone's address bar sliding away is not a new layout
 const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -12% 0px' }); all('.rise').forEach((e) => io.observe(e));
 
 /* frost: each piece starts growing the first time you see it, then stays */
@@ -136,7 +137,7 @@ frost($('.den .rime'), (w, h) => { const u = Math.min(w, 760); return rim({ w, h
 frost($('.mega .rime'), () => { const c = $('.mega .rime').getBoundingClientRect(), fs = parseFloat(getComputedStyle(mega).fontSize), spots = []; megaL.forEach((l) => { const q = document.createRange(); q.selectNodeContents(l); const r = q.getBoundingClientRect(), p = letters[l.textContent].p, x = r.left - c.left, y = r.top - c.top + letters.asc * fs; for (let i = 0; i < p.length; i += 3) spots.push([x + p[i] * fs, y + p[i + 1] * fs, p[i + 2], Math.sin(p[i + 2]) < 0 && p[i + 1] > -0.3]); }); return onLetters(spots, fs); }, along, 1700);
 
 /* the sun over the name in the footer: pull it down behind the letters, or press it, and night comes up. The moon does the same for day */
-const foot = $('footer'), heaven = $('.heaven'), dusk = $('.dusk'), disc = $('.moon');
+const foot = $('footer'), heaven = $('.heaven'), dusk = $('.dusk');
 let drop = 0, glider = 0, pull = null, dragged = false, setting = false;
 const lower = (d, sky = true) => { drop = d; heaven.style.setProperty('--d', d.toFixed(4)); if (sky) foot.style.setProperty('--n', (isNight() ? 1 - d : d).toFixed(4)); };
 const glide = (to, ms, ease, done, sky) => { cancelAnimationFrame(glider); const a = drop, t0 = performance.now(); const step = (t) => { const k = clamp((t - t0) / ms); lower(a + (to - a) * ease(k), sky); if (k < 1) glider = requestAnimationFrame(step); else done?.(); }; glider = requestAnimationFrame(step); };
@@ -155,8 +156,10 @@ let rising = false, ups = []; const rise = () => {
   const o = { duration: 1500, easing: 'cubic-bezier(.3, .3, .2, 1)' }; ups = [dusk.animate({ transform: [`translateY(${travel()}px)`, 'translateY(0)'] }, o), $('.dawn').animate({ opacity: [0.9, 0.7, 0] }, o), $('.pull').animate({ opacity: [0, 0, 1] }, o)]; ups[0].finished.then(() => { ups = []; }, () => {});
 };
 const goDown = () => { if (reduced) return setNight(!isNight()); if (ups.length) return; setting = rising = true; cancelAnimationFrame(glider); foot.classList.add('setting'); finish(180 + 520 * (1 - drop), pull?.v > 0.4 ? 'cubic-bezier(.2, .6, .4, 1)' : 'cubic-bezier(.5, 0, .4, 1)', () => setNight(!isNight())); };
+// the same sun and moon, small, in the navbar
+const lamp = $('#nav .sky'), row = $('.sky-row'), lit = (v) => { [lamp, row].forEach((b) => b.setAttribute('aria-checked', v)); lamp.dataset.tip = v ? 'Switch to light mode' : 'Switch to dark mode'; lamp.dataset.now = v ? 'Dark mode' : 'Light mode'; }; onSky(lit);
+[lamp, row].forEach((b) => b.addEventListener('click', () => { if (!setting && !rising && !turning()) setNight(!isNight()); }));
 onSky((v) => { dusk.setAttribute('aria-checked', v); if (ice) ice.setNight(v); stale = true; wasPlain = -1; skip = 60; cancelAnimationFrame(glider); setting = false; const next = rising; rising = false; setts.forEach((a) => a.cancel()); setts = []; foot.style.removeProperty('--f'); lower(0, false); rest(); if (next) rise(); });
-new IntersectionObserver((e, o) => { if (e.some((x) => x.isIntersecting)) { o.disconnect(); import('./moon.js').then((m) => { const z = small_() ? 340 : 520, a = () => m.moon(disc, z), b = () => m.sun($('.sun'), z); isNight() ? a().then(b) : b().then(a); }); } }, { rootMargin: '1200px' }).observe(foot);
 // stars, scattered over the whole footer but never beside a word
 const sow = () => { const c = $('.stars'), f = foot.getBoundingClientRect(), k = Math.min(2, devicePixelRatio || 1), W = Math.round(f.width), H = Math.round(f.height); if (c.width === Math.round(W * k) && c.height === Math.round(H * k)) return; c.width = Math.round(W * k); c.height = Math.round(H * k); const g = c.getContext('2d'); g.scale(k, k); g.fillStyle = '#fff';
   const no = [...all('footer .cols > a, footer .cols > div > *, footer .pull, footer .mega, footer .fine, footer .dusk')].map((e) => { const r = e.getBoundingClientRect(); return [r.left - f.left - 60, r.top - f.top - 30, r.right - f.left + 60, r.bottom - f.top + 30]; });
