@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Subzero, the word game AI that taught itself to win</title>
+  <meta name="description" content="Subzero is a word game AI by Onyerikam Godwin. It was given a dictionary and the rules, and worked out the rest by playing itself.">
+  <meta name="theme-color" content="#1560b8">
+  <style>
+    /* first paint: the same blue light as the hero, before any script or font arrives */
+    html { background: #0f4ea3; } body { margin: 0; color: #fff; }
+    #sky { position: fixed; inset: 0; background: radial-gradient(60% 34% at 12% 62%, #8cc8f2cc, #8cc8f200), radial-gradient(46% 30% at 96% 40%, #7dbdf0b3, #7dbdf000), radial-gradient(60% 40% at 50% 36%, #0a2f7399, #0a2f7300), linear-gradient(#0d489c, #1a69c4 60%, #0d489c); }
+    #world { opacity: 0; } .lit #world { opacity: 1; transition: opacity 1.1s ease; }
+    /* nothing half-built is ever shown, wherever on the page you land; the delayed animation is the no-script fallback */
+    main, footer { animation: show .4s 3.6s backwards; } .go main, .go footer { animation: arrive .5s backwards; } @keyframes show { from { opacity: 0; } } @keyframes arrive { from { opacity: 0; } } .mid #world { transition-duration: .5s; } html:not(.go) #nav, html:not(.go) #nav *, html:not(.go) #nav::before { transition: none; }
+    #splash { position: fixed; z-index: 20; left: 50%; top: 50%; width: 108px; margin: -56px 0 0 -54px; pointer-events: none; animation: gone .5s 3.6s forwards; } #splash svg { display: block; fill: none; stroke: #fff; stroke-linecap: round; stroke-width: 10.5; }
+    #splash path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .75s .05s cubic-bezier(.6,0,.2,1) forwards; } #splash ellipse { stroke-width: 5.6; transform-box: fill-box; transform-origin: center; transform: scale(0); animation: pop .5s .6s cubic-bezier(.2,1.6,.4,1) forwards; }
+    @keyframes draw { to { stroke-dashoffset: 0; } } @keyframes pop { to { transform: none; } } @keyframes gone { to { opacity: 0; } }
+  </style>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource-variable/mona-sans/files/mona-sans-latin-wdth-normal.woff2">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <div id="sky" aria-hidden="true"></div>
+  <div id="under" aria-hidden="true"><canvas id="world"></canvas></div>
+  <div id="splash" aria-hidden="true"><svg viewBox="14 10 80 82" aria-hidden="true"><path pathLength="1" d="M61.5 29.5C57.5 21.5 48.5 18 40 18.5 29.5 19.2 22.5 25 22.5 33 22.5 51.5 60.5 43.5 60.5 61 60.5 70 52 75.5 41.5 75.5 32 75.5 24.5 71.5 21 63.5"/><ellipse cx="79" cy="77" rx="7.2" ry="9.2"/></svg></div>
+  <header id="nav">
+    <a class="brand" href="#top" aria-label="Subzero, back to top"><span class="glyph"><svg viewBox="14 10 80 82" aria-hidden="true"><path pathLength="1" d="M61.5 29.5C57.5 21.5 48.5 18 40 18.5 29.5 19.2 22.5 25 22.5 33 22.5 51.5 60.5 43.5 60.5 61 60.5 70 52 75.5 41.5 75.5 32 75.5 24.5 71.5 21 63.5"/><ellipse cx="79" cy="77" rx="7.2" ry="9.2"/></svg></span><span class="word">Subzero</span></a>
+    <nav id="links" aria-label="Main"><i class="slide" aria-hidden="true"></i><a href="#match">The match</a><a href="#learned">How it learned</a><a href="#mind">Its mind</a><a href="#kelvin">Kelvin</a><a href="#maker">Who made it</a></nav>
+    <div class="end"><a class="btn" href="/play/">Play Subzero</a><button class="menu" aria-expanded="false" aria-controls="links" aria-label="Menu"><i></i><i></i></button></div>
+  </header>
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <h1>The word game AI that taught itself to win</h1>
+        <p>Subzero started with a dictionary and the rules. It worked out the rest by playing against itself.</p>
+        <div class="acts"><a class="btn" href="/play/">Play Subzero</a><a class="btn quiet" href="https://github.com/WebEssentz/Subzero"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45L12 17.45 6.2 20.5l1.1-6.45-4.7-4.6 6.5-.95z"/></svg>Star on GitHub</a></div>
+      </div>
+      <div class="rack-space" role="img" aria-label="Seven letter tiles made of clear ice, spelling Subzero"></div>
+    </section>
+
+    <section class="match sheet holed" id="match">
+      <h2 class="rise">Watch it play itself.</h2><p class="lead rise">A real match, replayed move by move. It came down to three points.</p>
+      <div class="hole win">
+        <div class="copy" data-p="0"><span class="who">First copy</span><b class="pts">0</b><p class="did"><strong></strong><span></span></p><div class="hand" aria-hidden="true"></div></div><div class="a-board"><div class="board" role="img" aria-label="Board replaying a recorded match"></div></div><div class="copy" data-p="1"><span class="who">Second copy</span><b class="pts">0</b><p class="did"><strong></strong><span></span></p><div class="hand" aria-hidden="true"></div></div>
+      </div>
+      <div class="ctl"><button class="pp" aria-label="Pause the match"><svg viewBox="0 0 24 24"><path class="pa" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="pl" d="M8 4.500v15l12-7.500z"/></svg></button><div class="seek"><i></i><input type="range" min="0" max="26" value="0" step="1" aria-label="Turn"></div><span class="tn">0 / 26</span></div>
+    </section>
+
+    <section class="learned sheet holed" id="learned">
+      <h2 class="rise">How it learned to win.</h2>
+      <div class="hole lab"><p class="tag" aria-hidden="true"></p></div>
+      <div class="stps"><button class="stp on" aria-pressed="true"><i></i><b>It read the dictionary</b><span>All 178,691 words, with nobody to say which ones win games.</span></button><button class="stp" aria-pressed="false"><i></i><b>It played itself</b><span>One training game in four was against an older copy, frozen in time.</span></button><button class="stp" aria-pressed="false"><i></i><b>It learned to look ahead</b><span>For each serious play, it imagines 32 ways the game could go next.</span></button><button class="stp" aria-pressed="false"><i></i><b>It works out your letters</b><span>The emptier the bag gets, the less your rack can hide.</span></button></div>
+    </section>
+
+    <div class="pair">
+    <section class="scene mind" id="mind"><h2 class="rise">See what it’s looking at.</h2><p class="rise">When Subzero plays a word, it looks back at the board. The arcs show the tiles it paid most attention to, recorded from the match above.</p>
+      <div class="now" aria-hidden="true"><span></span><b></b></div><div class="tip" aria-hidden="true"><b></b><span></span></div>
+    </section>
+
+    <section class="best sheet"><div class="rise"><div class="num">435.7</div><p>Points per game. Subzero’s best average over a long run of training games.</p></div></section>
+    </div>
+
+    <div class="pair">
+    <section class="kelvin holed" id="kelvin"><h2 class="sr">Kelvin</h2>
+      <div class="hole den"><div class="k-copy"><p><b>Meet Kelvin.</b>My nod to Mortal Kombat’s <span class="nb">Sub-Zero</span>: an original fighter, cut from the same ice as the tiles and named after the scale that starts at absolute zero.</p><p class="look"><b>He watches your cursor.</b>Go on, move it.</p></div></div>
+    </section>
+
+    <section class="maker sheet" id="maker">
+      <div class="m-copy rise"><h2>I’m Onyerikam Godwin. <span>I build AI that does things.</span></h2>
+        <p>Many word game programs run on strategy rules that people wrote by hand. I wanted to know if a model could work out its own.</p>
+        <p>So I built Subzero and had it play itself, rewarding it for winning. That’s called reinforcement learning, and it’s how Subzero found its strategy.</p>
+        <div class="links"><a href="https://github.com/WebEssentz"><svg viewBox="0 0 24 24"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.11.79-.25.79-.56v-2c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.16 1.18a11 11 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.13v3.16c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5z"/></svg>GitHub</a><a href="https://x.com/avurnaai"><svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>@avurnaai</a><a href="mailto:spezon9@gmail.com"><svg viewBox="0 0 24 24"><path d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm1.7 2L12 12.6 19.3 7zM4 9v8h16V9l-8 6.1z"/></svg>Email</a></div></div>
+      <picture><source media="(max-width: 960px)" srcset="/godwin.webp"><img src="/godwin-round.webp" width="640" height="640" alt="Onyerikam Godwin" decoding="async"></picture>
+    </section>
+    </div>
+
+    <div class="pair">
+    <section class="last"><div class="rise"><h2>Think you can beat it?</h2><p>Play a full game right here in your browser.<br>It’s free, with no sign-up.</p><div class="acts"><a class="btn" href="/play/">Play Subzero</a><a class="btn quiet" href="https://github.com/WebEssentz/Subzero"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45L12 17.45 6.2 20.5l1.1-6.45-4.7-4.6 6.5-.95z"/></svg>Star on GitHub</a><a class="btn quiet" href="https://x.com/avurnaai" aria-label="Follow on X">Follow on <svg class="xl" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a></div></div></section>
+
+    <footer class="sheet">
+      <div class="cols">
+        <a class="by" href="#maker"><img src="/godwin.webp" width="640" height="640" alt="" decoding="async"><span class="who-by"><span>Trained and built by</span><b>Onyerikam Godwin</b></span></a>
+        <div><span>The project</span><a href="https://github.com/WebEssentz/Subzero">Source code</a><a href="https://github.com/WebEssentz">More of my work</a><a href="#maker">Who made it</a></div>
+        <div><span>Say hello</span><a href="mailto:spezon9@gmail.com">Email</a><a href="https://x.com/avurnaai" aria-label="Follow on X">Follow on <svg class="xl" viewBox="0 0 24 24" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a><a href="https://github.com/WebEssentz">GitHub</a></div>
+      </div>
+      <a class="mega" href="#top" aria-label="Subzero, back to top"><span class="face"></span><span class="letters" aria-hidden="true"><i>S</i><i>u</i><i>b</i><i>z</i><i>e</i><i>r</i><i>o</i></span></a>
+      <p class="fine">Independent project. Not affiliated with Mortal Kombat or any board game.</p>
+    </footer>
+    </div>
+  </main>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

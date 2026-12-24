@@ -1,0 +1,2 @@
+<!doctype html><meta charset="utf-8"><title>Subzero in the browser</title><pre id="o">ready</pre>
+<script type="module">window.bench = (o) => new Promise((r) => { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.onmessage = (e) => { w.terminate(); r(e.data); }; w.onerror = (e) => r({ error: e.message }); w.postMessage(o); });</script>
