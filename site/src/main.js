@@ -6,8 +6,9 @@ import { brim, chill, grower, growOn, lip, onLetters, rim } from './crystals.js'
 import { isNight, onSky, setNight, turning } from './sky.js';
 import letters from './letters.json';
 import './tips.js';
-const store = { get: () => { try { return sessionStorage.getItem('q2'); } catch { return null; } }, set: (v) => { try { sessionStorage.setItem('q2', v); } catch {} } };
-const early = document.querySelector('#world'), canDraw = (() => { try { const g = early.getContext('webgl2', { alpha: false, depth: true, stencil: false, antialias: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true }); if (!g) return null; const i = g.getExtension('WEBGL_debug_renderer_info'), n = i ? g.getParameter(i.UNMASKED_RENDERER_WEBGL) : ''; return /swiftshader|llvmpipe|softpipe|basic render|software/i.test(n) || location.search === '?flat' ? null : g; } catch { return null; } })();
+import { drawn as known, forNow, remember, sparing } from './power.js';
+const level = known();
+const early = document.querySelector('#world'), canDraw = (() => { if (level === 'still' || sparing()) return null; try { const g = early.getContext('webgl2', { alpha: false, depth: true, stencil: false, antialias: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: true }); if (!g) return null; const i = g.getExtension('WEBGL_debug_renderer_info'), n = i ? g.getParameter(i.UNMASKED_RENDERER_WEBGL) : ''; return /swiftshader|llvmpipe|softpipe|basic render|software/i.test(n) || location.search === '?flat' ? null : g; } catch { return null; } })();
 const iceFile = canDraw ? import('./ice.js') : null; iceFile?.catch(() => {});
 const $ = (s) => document.querySelector(s), all = (s) => [...document.querySelectorAll(s)], root = document.documentElement;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ss = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -90,15 +91,15 @@ function tick(time) {
 const LEVELS = [[1, 1], [0.8, 1], [0.66, 2], [0.5, 3], [0.4, 6]];
 // the board of the mind section is far lighter than the haze, so while it is alone it has its own scale and is drawn every frame
 const BOARD = [1, 0.8, 0.66]; let solo = false, bl = 0;
-const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4, first = cores <= 2 || mem <= 2 ? 2 : cores <= 4 && mem <= 4 ? 1 : 0;
-let lvl = clamp(+(store.get() ?? first) || 0, 0, 4), floor = first, acc = 0, cnt = 0, skip = 90, tries = 0, from = 0, ms0 = 0, calm = 0, back = 0, late3 = 0, locked = false;
-const setLevel = (v) => { lvl = v; store.set(v); skip = 25; ice.setQuality(LEVELS[v][0]); };
+const first = matchMedia('(pointer: coarse)').matches ? 1 : 0; // only where the timing starts from: sizeUp decides
+let lvl = clamp(+(level ?? first) || 0, 0, 4), floor = Math.max(0, lvl - 1), acc = 0, cnt = 0, skip = 90, tries = 0, from = 0, ms0 = 0, calm = 0, back = 0, late3 = 0, locked = false;
+const setLevel = (v) => { lvl = v; forNow(v); skip = 25; ice.setQuality(LEVELS[v][0]); };
 // behind the splash: time the hero scene and start at the level it can hold. False means even the lightest is too slow
 async function sizeUp(it) {
-  if (store.get() !== null || document.hidden) return true; const q = LEVELS[lvl][0], ms = await it.probe(), at = (v) => ms * (0.35 + 0.65 * (LEVELS[v][0] / q) ** 2);
+  if (level !== null || document.hidden) return true; const q = LEVELS[lvl][0], ms = await it.probe(), at = (v) => ms * (0.35 + 0.65 * (LEVELS[v][0] / q) ** 2);
   let v = at(0) < 11 ? 0 : at(1) < 11.5 ? 1 : at(2) < 14 ? 2 : 3, low = 0; if (v !== lvl) it.setQuality(LEVELS[v][0]); if (v === 3) low = await it.probe();
-  performance.mark('sized', { detail: { ms, low, v } }); if (low > 80) return false; if (low > 26) v = 4;
-  lvl = v; floor = Math.max(0, v - 1); store.set(v); return true;
+  performance.mark('sized', { detail: { ms, low, v } }); if (low > 80) { remember('still'); return false; } if (low > 26) v = 4;
+  lvl = v; floor = Math.max(0, v - 1); remember(v); return true;
 }
 function govern(dt) { // true when the picture has to be redrawn
   if (turning() || setting) skip = 40; if (skip-- > 0) return false; acc += dt; if (++cnt < 45) return false; const ms = (acc / cnt) * 1000; acc = cnt = 0;
@@ -191,8 +192,8 @@ const flat = (e) => { if (e) console.warn('3D unavailable', e); ice = null; root
 // building it is heavy, so it waits until the pen has finished the mark
 const drawn = reduced ? Promise.resolve() : Promise.race([Promise.all(all('#splash path').flatMap((p) => p.getAnimations()).map((a) => a.finished)).catch(() => {}), wait(2200)]);
 requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add('pen'))); // the page's own code has settled: nothing interrupts the line now
-const boot = canDraw ? iceFile.then(async ({ createIce }) => { await drawn; const it = createIce(world, { gl: canDraw, reduced, quality: LEVELS[lvl][0] }); it.setNight(isNight()); world.addEventListener('webglcontextlost', () => flat('context lost')); fonts.then(() => it.lettersIn()); const built = await Promise.race([it.prepare().then(() => true, () => false), wait(2600)]); if (built && !(await sizeUp(it))) { flat(); return null; } return it; }).catch((e) => (flat(e), null)) : (flat(), null);
-const ready = Promise.race([boot, wait(3600)]).then((it) => { ice = it || null; if (canDraw && !it) boot.then((late) => { if (late) { ice = late; start = performance.now(); late.warmUp(); } }); });
+const boot = canDraw ? iceFile.then(async ({ createIce }) => { await drawn; const it = createIce(world, { gl: canDraw, reduced, quality: LEVELS[lvl][0] }); it.setNight(isNight()); world.addEventListener('webglcontextlost', () => flat('context lost')); fonts.then(() => it.lettersIn()); await Promise.race([it.prepare().catch(() => {}), wait(9000)]); /* a slow chip gets the time it needs, but the page does not wait for it: see ready */ if (!(await sizeUp(it))) { flat(); return null; } return it; }).catch((e) => (flat(e), null)) : (flat(), null);
+const ready = Promise.race([boot, wait(2400)]).then((it) => { ice = it || null; if (canDraw && !it) boot.then((late) => { if (late) { ice = late; start = performance.now(); if (root.classList.contains('go')) root.classList.add('lit'); late.warmUp(); } }); });
 Promise.all([Promise.race([fonts, wait(2500)]), ready, drawn]).then(async () => {
   const again = performance.getEntriesByType('navigation')[0]?.type !== 'navigate', aim = location.hash && document.getElementById(location.hash.slice(1)); if (aim && !(again && scrollY > 120)) scrollTo({ top: place(aim) + 4, behavior: 'instant' });
   const deep = scrollY > 120; if (deep) { root.classList.add('mid'); if (ice) await Promise.race([Promise.all([ice.warmUp()]), wait(2600)]); } // landing partway down: have that scene ready too

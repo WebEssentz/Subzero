@@ -262,7 +262,7 @@ export function createIce(canvas, { gl, reduced, quality = 1 }) {
   }
   // how long one full hero picture really takes on this chip, in ms. Reading a pixel back makes us wait until it is truly drawn
   const px = new Uint8Array(4), once = () => { const g = R.getContext(), a = performance.now(); render({ ice: true, t: 1, dt: 0.016, intro: 9, scroll: 0, vel: 0, plain: 0, band: [0, H, 0], rackY: 0.8, rackH: 90, story: { y0: 1e6, y1: -1e6 }, net: {}, kelvin: {}, closing: {} }); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return performance.now() - a; };
-  const probe = async () => { once(); let best = 1e9, spent = 0; for (let i = 0; i < 5 && spent < 90; i++) { await new Promise((r) => setTimeout(r, 12)); const ms = once(); spent += ms; best = Math.min(best, ms); } return best; }; // the gaps let the opening keep moving; the best time ignores other programs getting in the way
+  const probe = async () => { once(); let best = 1e9, spent = 0, took = 0; for (let i = 0; i < 8 && spent < 110 && (i < 3 || took > best * 1.12); i++) { await new Promise((r) => setTimeout(r, 12)); took = once(); spent += took; best = Math.min(best, took); } return best; }; // the gaps let the opening keep moving; the best time ignores other programs getting in the way
   const setNight = (v) => { nt_.value = v ? 1 : 0; paper.value.set(...(v ? DARK : DAY)); };
   return { probe, setNight, render, resize, ptr, lettersIn, prepare, warmUp, tip, setQuality: (v) => { q01 = v; dpr = sharp(); R.setPixelRatio(dpr); resize(); }, get h() { return H; }, get dpr() { return dpr; }, get pad() { return PAD; } };
 }

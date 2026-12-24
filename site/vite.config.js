@@ -1,13 +1,13 @@
-import { createHash } from 'node:crypto'; import { readFileSync } from 'node:fs'; import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs'; import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
+import { PIECE, pack } from './pack.js';
 const at = (p) => resolve(import.meta.dirname, p);
-// The model the game plays with. To ship a new one, point these at the new exports: the address changes with the contents, so every player gets it.
-const BRAIN = { 'words.txt': '../twl15.txt', 'model.onnx': '../latest_model.onnx', 'imagine.onnx': '../latest_imagine.onnx' };
-const data = Object.fromEntries(Object.entries(BRAIN).map(([k, p]) => [k, readFileSync(at(p))])), hash = createHash('sha1'); Object.values(data).forEach((b) => hash.update(b));
-const dir = `brain/${hash.digest('hex').slice(0, 10)}/`, brain = {
+// The model the game plays with, and the engine that runs it. To ship a new one, point these at the new exports: the address changes with the contents, so every player gets it, and only what changed is downloaded again.
+const BRAIN = { 'words.txt': '../twl15.txt', 'engine.wasm': 'node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm', 'model.onnx': '../latest_model.onnx', 'imagine.onnx': '../latest_imagine.onnx' };
+const { list, pieces } = pack(Object.fromEntries(Object.entries(BRAIN).map(([k, p]) => [k, readFileSync(at(p))]))); export const define = { __BRAIN__: JSON.stringify({ list, piece: PIECE }) }, brain = {
   name: 'brain',
-  configureServer(s) { s.middlewares.use((q, r, next) => { const f = data[q.url.split('?')[0].replace('/' + dir, '')]; if (!f) return next(); r.setHeader('Content-Length', f.length); r.end(f); }); },
-  generateBundle() { for (const k in data) this.emitFile({ type: 'asset', fileName: dir + k, source: data[k] }); },
+  configureServer(s) { s.middlewares.use((q, r, next) => { const f = pieces[q.url.split('?')[0].slice(1)]; if (!f) return next(); r.setHeader('Content-Length', f.length); r.end(f); }); },
+  generateBundle() { for (const k in pieces) this.emitFile({ type: 'asset', fileName: k, source: pieces[k] }); },
 };
 // these two let the browser give Subzero more than one processor core; the live host has to send them too
 const headers = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
@@ -26,7 +26,7 @@ const grow = { postcssPlugin: 'grow', Declaration(d) {
 } };
 export default {
   css: { postcss: { plugins: [grow] } },
-  plugins: [react(), brain, found], define: { __BRAIN__: JSON.stringify({ dir: '/' + dir, size: Object.fromEntries(Object.entries(data).map(([k, b]) => [k, b.length])) }) },
+  plugins: [react(), brain, found], define,
   server: { headers }, preview: { headers }, worker: { format: 'es' }, optimizeDeps: { exclude: ['onnxruntime-web'] },
   build: { rollupOptions: { input: { main: at('index.html'), play: at('play/index.html') } } },
 };

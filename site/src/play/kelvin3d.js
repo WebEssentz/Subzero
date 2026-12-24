@@ -3,7 +3,7 @@ import { buildKelvin, iceSkin, eyeGlow } from '../kelvin.js';
 import { VERT, FIELD } from '../field.js';
 
 // Kelvin, live. He faces you on your turn; on his own he turns to the squares being weighed, one after another, with ice circling his head.
-export function createKelvin(canvas, { busy, onLost }) {
+export function createKelvin(canvas, { busy, onLost, onSlow }) {
   const R = new WebGLRenderer({ canvas, antialias: true, failIfMajorPerformanceCaveat: true }); R.autoClear = false; let dpr = Math.min(devicePixelRatio || 1, 1.75);
   const d = new Uint8Array(256 * 256 * 4); let s = 7; for (let i = 0; i < d.length; i++) { s = (Math.imul(s, 1103515245) + 12345) >>> 0; d[i] = s >>> 23; }
   const uN = new DataTexture(d, 256, 256); uN.wrapS = uN.wrapT = RepeatWrapping; uN.magFilter = uN.minFilter = LinearFilter; uN.needsUpdate = true;
@@ -19,12 +19,13 @@ export function createKelvin(canvas, { busy, onLost }) {
   const ring = new Group(), bit = new OctahedronGeometry(0.11), bits = Array.from({ length: 16 }, (_, i) => { const m = new Mesh(bit, skin); m.userData = { a: (i / 16) * Math.PI * 2 + (i % 3) * 0.13, r: 1.95 + ((i * 7) % 5) * 0.16, y: (((i * 11) % 7) - 3) * 0.1, k: 0.7 + ((i * 5) % 4) * 0.3 }; ring.add(m); return m; }); ring.position.y = 0.55; ring.rotation.set(0.2, 0, -0.1); scene.add(ring);
 
   let W = 0, H = 0; const size = () => { const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return; W = w; H = h; R.setPixelRatio(dpr); R.setSize(w, h, false); cam.aspect = w / h; field.u.uAsp.value = Math.max(1, w / h) * 0.8; dirty = true; };
-  let dirty = true, thinking = false, spots = [], aim = [0, 0], k = 0, yaw = 0, pit = 0, vy = 0, vp = 0, gaze = 0, flash = 0, nod = 0, spin = 0, t = 0, since = 0, last = 0, raf = 0, odd = 0, slow = 0, seen = 0;
+  let dirty = true, thinking = false, spots = [], aim = [0, 0], k = 0, yaw = 0, pit = 0, vy = 0, vp = 0, gaze = 0, flash = 0, nod = 0, spin = 0, t = 0, since = 0, last = 0, raf = 0, odd = 0, slow = 0, seen = 0, late = 0;
   const clamp = (v, m) => Math.max(-m, Math.min(m, v));
   function frame(now) {
     raf = requestAnimationFrame(frame); if (busy() || !W) { last = now; return; } if (!thinking && k < 0.01 && !dirty && (odd ^= 1)) return; // half speed while he waits, and still while a tile is in your hand
     const gap = now - last, dt = Math.min(gap / 1000, 0.05); last = now; dirty = false; t += dt;
     if (gap < 200 && ++seen > 20) { slow += (gap - slow) * 0.05; if (slow > 44 && dpr > 0.8) { dpr = Math.max(0.75, dpr * 0.75); slow = 0; seen = 0; size(); } }
+    if (!thinking && !document.hidden) { late = gap > 105 ? late + 1 : Math.max(0, late - 1); if (late > 24) return onSlow(); } // under ten pictures a second, even at the lightest and with nothing else going on: the still one is better company
     k += ((thinking ? 1 : 0) - k) * (1 - Math.exp(-dt * (thinking ? 5 : 3.5))); since += dt;
     let [x, y] = aim; if (thinking) { const n = spots.length; if (n) [x, y] = spots[Math.floor(since / 0.42) % n]; else { x = Math.sin(since * 3.1) * 0.5; y = 0.18 + Math.sin(since * 2.3) * 0.16; } } else { x += Math.sin(t * 0.5) * 0.05; y += Math.sin(t * 0.8) * 0.02; }
     const w = thinking ? 9 : 5.5; vy += (w * w * (x - yaw) - 1.7 * w * vy) * dt; yaw += vy * dt; vp += (w * w * (y - pit) - 1.7 * w * vp) * dt; pit += vp * dt; gaze += (clamp(x * 0.36, 0.17) - gaze) * (1 - Math.exp(-dt * 16));

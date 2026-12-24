@@ -1,9 +1,10 @@
 import { load, think, getLex } from '../src/brain/worker.js';
 import { Game, chr, ord } from '../src/brain/rules.js';
+import { fetcher } from '../src/brain/pieces.js'; // bench({ packed: true }) plays with the files exactly as players download them
 const ints = (s) => [...s].map(ord), key = (m) => (m ? [m.s, m.r, m.c, m.h, m.w.map(chr).join('')].join() : 'null'), stat = (a) => { a = a.slice().sort((x, y) => x - y); return a.length ? { n: a.length, median: Math.round(a[a.length >> 1]), worst: Math.round(a.at(-1)) } : null; };
 const from = (d) => { const g = new Game(() => 0.5); g.board = Int8Array.from([...d.board].map((c) => (c === '.' ? -1 : ord(c.toUpperCase())))); g.blanks = Uint8Array.from([...d.board].map((c) => +(c !== '.' && c !== c.toUpperCase()))); g.racks = d.racks.map(ints); g.bag = ints(d.bag); Object.assign(g, { scores: d.scores, current: d.current, turn: d.turn, passes: d.passes, passed: d.passed, over: false }); return g; };
 onmessage = async ({ data: o }) => { try {
-  const ready = await load({ get: async (n) => (await fetch('/' + { 'words.txt': 'twl15.txt', 'model.onnx': 'latest_model.onnx', 'imagine.onnx': 'latest_imagine.onnx' }[n])).arrayBuffer(), ...o }), ref = await (await fetch('/reference.json')).json(), r = { ready, moves: 0, picks: 0, maxLogit: 0, maxValue: 0, bad: [] }, by = { dream: [], guess: [], exact: [] }, part = { moves: [], net: [], imagine: [] };
+  const ready = await load({ get: o.packed ? fetcher({ ...__BRAIN__, tell() {} }) : async (n) => n !== 'engine.wasm' && (await fetch('/' + { 'words.txt': 'twl15.txt', 'model.onnx': 'latest_model.onnx', 'imagine.onnx': 'latest_imagine.onnx' }[n])).arrayBuffer(), ...o }), ref = await (await fetch('/reference.json')).json(), r = { ready, moves: 0, picks: 0, maxLogit: 0, maxValue: 0, bad: [] }, by = { dream: [], guess: [], exact: [] }, part = { moves: [], net: [], imagine: [] };
   await think(from(ref[0]), {}); // first run pays for setup
   for (const [i, d] of ref.entries()) {
     const g = from(d), time = {}, t = performance.now(), a = await think(g, { fair: false, worlds: d.worlds.map((w) => w.map(ints)), time }), ms = performance.now() - t;
